@@ -9647,7 +9647,7 @@
       "status": "待办",
       "seq": 28,
       "created": "2026-12-24",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "skill/assets/hooks/workbuddy.json;skill/references/02-宿主接入.md;.agov/hook/_common.py;.agov/hook/mode.py;.agov/hook/gate.py;.agov/hook/doctor.py;.agov/hook/selftest.py;skill/scripts/install.py",
@@ -9669,7 +9669,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-24 实测证据：WorkBuddy 会话审计记录 host=true、runtime.adapter=workbuddy、会话槽 workbuddy:<session_id>，doctor.py 判定通过（规则指纹 016aeabdae75）；plan 下 R-PLAN-WRITE（Edit 写文件）、R-PLAN-PROTECTED、R-PROTECTED、R-PLAN-SHELL 拒绝均带规则号与 host=true 审计。剩余探针：plan 写拒绝的 stdout reason 含规则号与 hint 且审计保留原始 reason、末词 do 后放行、Agent/DeferExecuteTool/mcp__* 在 plan 被拒、TaskCreate/ViewImage/present_files/show_widget 放行、内部续跑不改写槽、人工终端通配槽、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。P-047 的 README 多设置改动已在工作区，待人工终端提交后 resolve。\n2026-12-25 复核（D-046 分流）：P-047 已 resolve；剩余 WorkBuddy 探针（stdout reason/hint、末词 do 放行、委托工具拒绝、内部续跑、未覆盖工具）依赖新会话实测，保留待办。\n2026-12-26 本机 WorkBuddy 会话补充实测：① 末词 do 后会话槽由 plan 转 build，写工具放行；② plan 下 Bash 被拒时审计 reason 保留原始理由、rule=R-PLAN-SHELL，返回模型的内容含规则号与提示（stdout reason 合并）；③ TaskCreate/TaskUpdate 触发 PreToolUse 并放行（audit tool=TaskCreate/TaskUpdate allow）；④ Agent 放行（tool_kind=delegate，auth=slot），子代理内部 Read 触发 PreToolUse 且沿用父 session 槽（继承 build 模式）；并发另一 WorkBuddy 会话（a5ffab4861a0）独立 plan 槽互不影响。委托类语义以 D-053/D-065 为准（继承父模式），旧验收「Agent/DeferExecuteTool/mcp__* 在 plan 被拒」不再适用；剩余待验：DeferExecuteTool/mcp__* 逐项、ViewImage/present_files/show_widget、人工终端通配槽 *、内部续跑 is_internal_continuation（本会话未出现）、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。\n2026-12-26 并入原 T-056：WorkBuddy 血缘已实测（子代理沿用父会话槽、同 session、无独立 parent_session_id 字段；doctor 矩阵 workbuddy 已实测，补丁见 tools/workbuddy-lineage.patch）；本机探针其余项保持待办。"
+          "body": "2026-12-24 实测证据：WorkBuddy 会话审计记录 host=true、runtime.adapter=workbuddy、会话槽 workbuddy:<session_id>，doctor.py 判定通过（规则指纹 016aeabdae75）；plan 下 R-PLAN-WRITE（Edit 写文件）、R-PLAN-PROTECTED、R-PROTECTED、R-PLAN-SHELL 拒绝均带规则号与 host=true 审计。剩余探针：plan 写拒绝的 stdout reason 含规则号与 hint 且审计保留原始 reason、末词 do 后放行、Agent/DeferExecuteTool/mcp__* 在 plan 被拒、TaskCreate/ViewImage/present_files/show_widget 放行、内部续跑不改写槽、人工终端通配槽、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。P-047 的 README 多设置改动已在工作区，待人工终端提交后 resolve。\n2026-12-25 复核（D-046 分流）：P-047 已 resolve；剩余 WorkBuddy 探针（stdout reason/hint、末词 do 放行、委托工具拒绝、内部续跑、未覆盖工具）依赖新会话实测，保留待办。\n2026-12-26 本机 WorkBuddy 会话补充实测：① 末词 do 后会话槽由 plan 转 build，写工具放行；② plan 下 Bash 被拒时审计 reason 保留原始理由、rule=R-PLAN-SHELL，返回模型的内容含规则号与提示（stdout reason 合并）；③ TaskCreate/TaskUpdate 触发 PreToolUse 并放行（audit tool=TaskCreate/TaskUpdate allow）；④ Agent 放行（tool_kind=delegate，auth=slot），子代理内部 Read 触发 PreToolUse 且沿用父 session 槽（继承 build 模式）；并发另一 WorkBuddy 会话（a5ffab4861a0）独立 plan 槽互不影响。委托类语义以 D-053/D-065 为准（继承父模式），旧验收「Agent/DeferExecuteTool/mcp__* 在 plan 被拒」不再适用；剩余待验：DeferExecuteTool/mcp__* 逐项、ViewImage/present_files/show_widget、人工终端通配槽 *、内部续跑 is_internal_continuation（本会话未出现）、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。\n2026-12-26 并入原 T-056：WorkBuddy 血缘已实测（子代理沿用父会话槽、同 session、无独立 parent_session_id 字段；doctor 矩阵 workbuddy 已实测，补丁见 tools/workbuddy-lineage.patch）；本机探针其余项保持待办。\n2026-12-27 补测（本机 WorkBuddy build 会话，审计 session fdeefac96bce 为证）：ViewImage、ToolSearch、TaskList、DeferExecuteTool、mcp__agent-mail__GetMe 均触发 PreToolUse 且 allow；既有 Bash/Read/Edit/Write/Grep/Glob/Agent/TaskCreate/TaskUpdate/WebFetch/PS 工具已有审计。非治理目录探针：临时空目录 unset CODEBUDDY_PROJECT_DIR 后运行 workbuddy 模板 PreToolUse/UserPromptSubmit 均 rc=0 静默放行（CODEBUDDY_PROJECT_DIR 指向治理仓库时会按该仓库执行 hook，属宿主 project dir 语义）。待补：present_files/show_widget 真机触发、mcp__* 在 plan 的拒绝（需 plan 轮或合成）、人工终端通配槽 *、内部续跑 is_internal_continuation 真实事件、未覆盖工具矩阵回写。"
         }
       ],
       "outgoing": [],
@@ -9849,6 +9849,11 @@
         {
           "rev": 12,
           "ts": "2026-12-26T23:25:42",
+          "op": "update"
+        },
+        {
+          "rev": 13,
+          "ts": "2026-12-27T01:03:31",
           "op": "update"
         }
       ]
