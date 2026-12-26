@@ -731,6 +731,7 @@ INSERT INTO section(doc_id,seq,kind,heading,body) VALUES('T-058',1,'目标','目
 INSERT INTO section(doc_id,seq,kind,heading,body) VALUES('T-058',2,'验收','验收','待明确（由挂起项 P-022 转正，需补充可验收标准）');
 INSERT INTO section(doc_id,seq,kind,heading,body) VALUES('T-059',1,'目标','目标','人工终端在源仓库执行 git apply tools/workbuddy-lineage.patch（doctor 矩阵 workbuddy 行改已实测、selftest 断言同步），随后 py -3 tools/release.py 校验、重建产物并推送。');
 INSERT INTO section(doc_id,seq,kind,heading,body) VALUES('T-059',2,'验收','验收','git apply 成功（无冲突，补丁来自本仓库工作树）；py -3 .agov/hook/selftest.py 107/107（已在临时副本预验）；py -3 tools/ci.py 全过；doctor 输出多代理行 workbuddy=已实测；补丁应用后按 release.py 流程清理。');
+INSERT INTO section(doc_id,seq,kind,heading,body) VALUES('T-059',3,'进展','进展','2026-12-26 22:37 观察：工作树 .agov/hook 已被并行流程应用补丁，doctor.py/selftest.py 已含 workbuddy 已实测改动（tools/limits.patch、restate-scope.patch 已被清理）；人工终端复核 git diff 后跑 py -3 tools/release.py 即可，若 git apply 报已应用则跳过补丁应用步。');
 INSERT INTO link(from_id,to_id,rel,origin) VALUES('D-009','D-034','cites','mention');
 INSERT INTO link(from_id,to_id,rel,origin) VALUES('D-012','T-008','cites','mention');
 INSERT INTO link(from_id,to_id,rel,origin) VALUES('D-013','D-012','cites','mention');
@@ -1416,4 +1417,5 @@ INSERT INTO rev(doc_id,rev,ts,op,payload) VALUES('T-057',1,'2026-12-26T22:02:30'
 INSERT INTO rev(doc_id,rev,ts,op,payload) VALUES('T-057',2,'2026-12-26T22:13:46','status','{"status": "已完成"}');
 INSERT INTO rev(doc_id,rev,ts,op,payload) VALUES('T-058',1,'2026-12-26T22:30:46','create','{"title": "复述去重未完成（上一轮只改判定头）：mode.py PLAN_MINIMAL 的「方案未确认先复述」每步注入；AGENTS.md:106 与模板/example/docs/使用说明书/references/SKILL 的「先复述理解与边界，确认后再动手」常驻上下文；verify.py:424 以「复述+确认」为建议项。修法：全部加「仅新需求首步复述一次（同轮不重复）」范围限定并保留复述/确认关键词；selftest 断言新会话验证。", "kind": "todo", "status": "待办", "sections": ["目标", "验收"]}');
 INSERT INTO rev(doc_id,rev,ts,op,payload) VALUES('T-059',1,'2026-12-26T22:37:03','create','{"title": "人工终端应用 workbuddy-lineage 补丁并重建产物", "kind": "todo", "status": "待办", "sections": ["目标", "验收"]}');
+INSERT INTO rev(doc_id,rev,ts,op,payload) VALUES('T-059',2,'2026-12-26T22:38:03','update','{"section": "进展", "body": "2026-12-26 22:37 观察：工作树 .agov/hook 已被并行流程应用补丁，doctor.py/selftest.py 已含 workbuddy 已实测改动（tools/limits.patch、restate-scope.patch 已被清理）；人工终端复核 git diff 后跑 py -3 tools/release.py 即可，若 git apply 报已应用则跳过补丁应用步。"}');
 COMMIT;
