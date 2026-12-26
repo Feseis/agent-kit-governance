@@ -96,11 +96,11 @@
     "total": 129,
     "active": 127,
     "effective": 67,
-    "pending": 23,
-    "todos": 23,
-    "completed": 28,
-    "held": 9,
-    "held_all": 9,
+    "pending": 17,
+    "todos": 17,
+    "completed": 33,
+    "held": 10,
+    "held_all": 10,
     "historical": 2,
     "archived": 2,
     "by_kind": {
@@ -111,9 +111,9 @@
     },
     "by_status": {
       "生效": 67,
-      "待办": 23,
-      "已完成": 28,
-      "搁置": 9,
+      "待办": 17,
+      "已完成": 33,
+      "搁置": 10,
       "已废弃": 2
     },
     "by_kind_status": {
@@ -128,10 +128,10 @@
         "生效": 1
       },
       "todo": {
-        "已完成": 28,
+        "已完成": 33,
         "已废弃": 1,
-        "待办": 23,
-        "搁置": 9
+        "待办": 17,
+        "搁置": 10
       }
     }
   },
@@ -5876,7 +5876,19 @@
           ]
         }
       ],
-      "mentioned_by": [],
+      "mentioned_by": [
+        {
+          "id": "T-044",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "superseded_by": [],
       "replacement_heads": [],
       "supersedes_chain": [],
@@ -6198,6 +6210,11 @@
             {
               "section": "目标",
               "seq": 1,
+              "line": 1
+            },
+            {
+              "section": "进展",
+              "seq": 3,
               "line": 1
             }
           ]
@@ -9236,7 +9253,7 @@
       "status": "待办",
       "seq": 26,
       "created": "2026-12-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "skill/references/02-宿主接入.md;.agov/hook/README.md",
@@ -9258,7 +9275,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-25 复核（D-046 分流）：依赖用户另在 Trae 会话委托实测，保留待办。"
+          "body": "2026-12-25 复核（D-046 分流）：依赖用户另在 Trae 会话委托实测，保留待办。\n2026-12-26 并入原 T-056：增加 Trae 子代理血缘探针——子代理会话是否携带父会话标识（SubagentStart/PostToolUse 等事件字段）、能否传 parent_session_id；无血缘标未知。"
         }
       ],
       "outgoing": [],
@@ -9318,6 +9335,17 @@
               "line": 1
             }
           ]
+        },
+        {
+          "id": "T-056",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 2
+            }
+          ]
         }
       ],
       "mentioned_by": [
@@ -9353,6 +9381,17 @@
               "line": 1
             }
           ]
+        },
+        {
+          "id": "T-056",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 2
+            }
+          ]
         }
       ],
       "superseded_by": [],
@@ -9378,6 +9417,11 @@
           "rev": 4,
           "ts": "2026-12-25T13:02:04",
           "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-26T23:25:34",
+          "op": "update"
         }
       ]
     },
@@ -9388,7 +9432,7 @@
       "status": "待办",
       "seq": 27,
       "created": "2026-12-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "supersedes": null,
       "deleted_at": null,
       "anchor": ".agov/hook/README.md;.agov/hook/doctor.py;.agov/hook/selftest.py",
@@ -9410,7 +9454,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-25 复核（D-046 分流）：依赖 Windows Codex 实机与宿主事件证据，保留待办。"
+          "body": "2026-12-25 复核（D-046 分流）：依赖 Windows Codex 实机与宿主事件证据，保留待办。\n2026-12-26 并入原 T-056：增加 Codex 子代理血缘探针——子代理会话是否携带父会话标识（SubagentStart/PostToolUse 字段）、能否传 parent_session_id；无血缘标未知。"
         }
       ],
       "outgoing": [],
@@ -9448,6 +9492,17 @@
               "line": 1
             }
           ]
+        },
+        {
+          "id": "T-056",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 2
+            }
+          ]
         }
       ],
       "mentioned_by": [
@@ -9481,6 +9536,22 @@
               "section": "验收",
               "seq": 2,
               "line": 1
+            },
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 2
+            }
+          ]
+        },
+        {
+          "id": "T-056",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 2
             }
           ]
         }
@@ -9507,6 +9578,11 @@
         {
           "rev": 4,
           "ts": "2026-12-25T13:02:05",
+          "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-26T23:25:38",
           "op": "update"
         }
       ]
@@ -9540,7 +9616,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-24 实测证据：WorkBuddy 会话审计记录 host=true、runtime.adapter=workbuddy、会话槽 workbuddy:<session_id>，doctor.py 判定通过（规则指纹 016aeabdae75）；plan 下 R-PLAN-WRITE（Edit 写文件）、R-PLAN-PROTECTED、R-PROTECTED、R-PLAN-SHELL 拒绝均带规则号与 host=true 审计。剩余探针：plan 写拒绝的 stdout reason 含规则号与 hint 且审计保留原始 reason、末词 do 后放行、Agent/DeferExecuteTool/mcp__* 在 plan 被拒、TaskCreate/ViewImage/present_files/show_widget 放行、内部续跑不改写槽、人工终端通配槽、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。P-047 的 README 多设置改动已在工作区，待人工终端提交后 resolve。\n2026-12-25 复核（D-046 分流）：P-047 已 resolve；剩余 WorkBuddy 探针（stdout reason/hint、末词 do 放行、委托工具拒绝、内部续跑、未覆盖工具）依赖新会话实测，保留待办。\n2026-12-26 本机 WorkBuddy 会话补充实测：① 末词 do 后会话槽由 plan 转 build，写工具放行；② plan 下 Bash 被拒时审计 reason 保留原始理由、rule=R-PLAN-SHELL，返回模型的内容含规则号与提示（stdout reason 合并）；③ TaskCreate/TaskUpdate 触发 PreToolUse 并放行（audit tool=TaskCreate/TaskUpdate allow）；④ Agent 放行（tool_kind=delegate，auth=slot），子代理内部 Read 触发 PreToolUse 且沿用父 session 槽（继承 build 模式）；并发另一 WorkBuddy 会话（a5ffab4861a0）独立 plan 槽互不影响。委托类语义以 D-053/D-065 为准（继承父模式），旧验收「Agent/DeferExecuteTool/mcp__* 在 plan 被拒」不再适用；剩余待验：DeferExecuteTool/mcp__* 逐项、ViewImage/present_files/show_widget、人工终端通配槽 *、内部续跑 is_internal_continuation（本会话未出现）、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。"
+          "body": "2026-12-24 实测证据：WorkBuddy 会话审计记录 host=true、runtime.adapter=workbuddy、会话槽 workbuddy:<session_id>，doctor.py 判定通过（规则指纹 016aeabdae75）；plan 下 R-PLAN-WRITE（Edit 写文件）、R-PLAN-PROTECTED、R-PROTECTED、R-PLAN-SHELL 拒绝均带规则号与 host=true 审计。剩余探针：plan 写拒绝的 stdout reason 含规则号与 hint 且审计保留原始 reason、末词 do 后放行、Agent/DeferExecuteTool/mcp__* 在 plan 被拒、TaskCreate/ViewImage/present_files/show_widget 放行、内部续跑不改写槽、人工终端通配槽、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。P-047 的 README 多设置改动已在工作区，待人工终端提交后 resolve。\n2026-12-25 复核（D-046 分流）：P-047 已 resolve；剩余 WorkBuddy 探针（stdout reason/hint、末词 do 放行、委托工具拒绝、内部续跑、未覆盖工具）依赖新会话实测，保留待办。\n2026-12-26 本机 WorkBuddy 会话补充实测：① 末词 do 后会话槽由 plan 转 build，写工具放行；② plan 下 Bash 被拒时审计 reason 保留原始理由、rule=R-PLAN-SHELL，返回模型的内容含规则号与提示（stdout reason 合并）；③ TaskCreate/TaskUpdate 触发 PreToolUse 并放行（audit tool=TaskCreate/TaskUpdate allow）；④ Agent 放行（tool_kind=delegate，auth=slot），子代理内部 Read 触发 PreToolUse 且沿用父 session 槽（继承 build 模式）；并发另一 WorkBuddy 会话（a5ffab4861a0）独立 plan 槽互不影响。委托类语义以 D-053/D-065 为准（继承父模式），旧验收「Agent/DeferExecuteTool/mcp__* 在 plan 被拒」不再适用；剩余待验：DeferExecuteTool/mcp__* 逐项、ViewImage/present_files/show_widget、人工终端通配槽 *、内部续跑 is_internal_continuation（本会话未出现）、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。\n2026-12-26 并入原 T-056：WorkBuddy 血缘已实测（子代理沿用父会话槽、同 session、无独立 parent_session_id 字段；doctor 矩阵 workbuddy 已实测，补丁见 tools/workbuddy-lineage.patch）；本机探针其余项保持待办。"
         }
       ],
       "outgoing": [],
@@ -9587,6 +9663,17 @@
               "section": "进展",
               "seq": 3,
               "line": 3
+            }
+          ]
+        },
+        {
+          "id": "T-056",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 4
             }
           ]
         }
@@ -9705,6 +9792,11 @@
           "rev": 11,
           "ts": "2026-12-26T22:36:43",
           "op": "update"
+        },
+        {
+          "rev": 12,
+          "ts": "2026-12-26T23:25:42",
+          "op": "update"
         }
       ]
     },
@@ -9712,10 +9804,10 @@
       "id": "T-029",
       "kind": "todo",
       "title": "上游反馈 2026-12-24：授权范围回显、并行任务归属、只读诊断与验证交付（fall 转交）",
-      "status": "待办",
+      "status": "已完成",
       "seq": 29,
       "created": "2026-12-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "supersedes": null,
       "deleted_at": null,
       "anchor": ".agov/hook/mode.py;.agov/hook/pending.py;.agov/hook/gate.py;skill/references/03-文档资产.md;.agov/docs/ai_doc.py",
@@ -9737,7 +9829,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-24 本轮处置：① P-046 已复现并定位：Windows 多线程首次创建 pending.jsonl.lock 时 open 偶发 PermissionError(EACCES)，原 _writing() 把 open 放在重试循环外；补丁 tools/p046-pending-race.patch 将 open 纳入 5 秒重试并 finally 关闭句柄，临时副本 300 轮 0 失败、50 轮×16 并发 add/4 并发 close 0 失败；受保护路径，待人工终端应用。② P-050 已由 fall 只读审计实证（rules=42bc8bb31ab7，Get-ChildItem ... | select Name、Get-Content ... | select -Last 22 等 R-PLAN-SHELL 误拒）；根因 select 别名与 CONTROL_FLOW_WORDS 冲突、拒绝原因只截 cmd[:80]；补丁 tools/p050-plan-shell.patch 将只读参数形态的 PS select 归一到 select-object、POSIX select 仍拒，拒绝原因附命中分段并扩 selftest 断言（用例数不变 107）；待人工终端应用。③ P-051 已落盘：references/01 结果记录改为 验证档 X｜命令｜覆盖：…｜产品缺陷 a / 测试脚本 b / 环境 c｜未覆盖：…，AGENTS/模板/示例、使用说明书、SKILL 与 prompts/06 同步要求交付说明声明检查覆盖范围与未覆盖项。④ P-052 已落盘：ai_doc.py check --doc 编号 单条收尾校验与已启用派生过期提示（selftest_docs 36/36）。⑤ P-049 fall 只读证据：存在第二 worktree（.codex/worktrees/.../fall，3 个脏改 Java 文件与 4 个未跟踪 new dualGrid 文件）、主树 audit 多会话时段重叠、procs.json 有相隔 5 秒的重复 gradlew、T-034 要求正式保存串行；设计待确认。⑥ P-048 待实现；素材闸门漏检归 fall 项目侧。\n2026-12-24 人工终端应用与收尾：git apply tools/p046-pending-race.patch 与 tools/p050-plan-shell.patch 成功并提交 e0374e8（含 .agov/hook/README.md、INSTALLATION.json、UPSTREAM.md）；selftest 107/107、tools/ci.py 全部通过、selftest_docs 在 ci 的 UTF-8 环境 36/36；PS 5.1 直接运行 selftest_docs 为 35/36，用例 31 中文提示被控制台代码页输出成 GBK 乱码，归类环境非产品缺陷，本地 UTF-8 复跑 36/36。P-046、P-047 已 resolve；P-053 blocked-check 记录本轮设计拒绝，随收尾 resolve 到本条。剩余 P-048、P-049 与 T-028 宿主探针。\n2026-12-24 根因修复（授权判定与超时）：上一次降 plan 的直接原因是 mode.classify_detail 对会话槽返回 plan/negation（槽 msg_sha ae87a949145e 与消息时间对齐；非超时）。根因是英文否定/疑问黑名单扫描未与长文本引用、代码围栏、日志正文分离，且仅在多行末行含 CJK 时收窄，宿主 payload 形态变化即扫描整段导致末尾 do 被日志否定词否决。结构修复补丁 tools/mode-classify-scope.patch：先剥离 <long_text_quote> 引用块得 clean，在 clean 上判围栏奇偶，再剥离成对围栏得指令区，取最后非空行检查中文否定/疑问与英文否定/助动词，引号只在指令区检查，do 仍按完整消息末尾匹配；selftest 用例 105 扩断言、用例数保持 107，.agov/hook/README.md 同步；补丁待人工终端应用。hook 超时模板 10→30 秒已修改 skill/assets/hooks/workbuddy.json、.trae/hooks.json、.codex/hooks.json 并同步 references 与使用说明书。验证：补丁临时副本 selftest 107/107、39 项边界矩阵通过。\n2026-12-24 人工终端应用与收尾：git apply tools/mode-classify-scope.patch 成功并提交 8cdb683（.agov/hook/README.md、mode.py、selftest.py），规则指纹更新为 647321009c45；selftest 107/107、tools/ci.py 全部通过；selftest_docs 在 PS 5.1 下 35/36（用例 31 中文提示被控制台代码页输出成 GBK 乱码，归类环境；ci 的 UTF-8 环境 36/36）。挂起账本为空。超时 30 秒对当前 WorkBuddy 用户级 settings.json 需人工重装接线后生效。\n2026-12-25 核查（D-046 分流）：P-050/051/052 已落盘；P-048（build 轮注入授权范围+首步回显）与 P-049（挂起项/待办会话归属与关闭保护）在 mode.py/pending.py 无实现却被 resolve 到本条，重开为挂起项 P-062/P-063，本条保留待办。\n2026-12-25 本轮：P-062/063/064 已 promote 为 T-031/T-032/T-033；fall 12-25 新审计见 D-049 与 T-034/T-035（日志工具、只读白名单缺口补丁已备待人工终端应用）。"
+          "body": "2026-12-24 本轮处置：① P-046 已复现并定位：Windows 多线程首次创建 pending.jsonl.lock 时 open 偶发 PermissionError(EACCES)，原 _writing() 把 open 放在重试循环外；补丁 tools/p046-pending-race.patch 将 open 纳入 5 秒重试并 finally 关闭句柄，临时副本 300 轮 0 失败、50 轮×16 并发 add/4 并发 close 0 失败；受保护路径，待人工终端应用。② P-050 已由 fall 只读审计实证（rules=42bc8bb31ab7，Get-ChildItem ... | select Name、Get-Content ... | select -Last 22 等 R-PLAN-SHELL 误拒）；根因 select 别名与 CONTROL_FLOW_WORDS 冲突、拒绝原因只截 cmd[:80]；补丁 tools/p050-plan-shell.patch 将只读参数形态的 PS select 归一到 select-object、POSIX select 仍拒，拒绝原因附命中分段并扩 selftest 断言（用例数不变 107）；待人工终端应用。③ P-051 已落盘：references/01 结果记录改为 验证档 X｜命令｜覆盖：…｜产品缺陷 a / 测试脚本 b / 环境 c｜未覆盖：…，AGENTS/模板/示例、使用说明书、SKILL 与 prompts/06 同步要求交付说明声明检查覆盖范围与未覆盖项。④ P-052 已落盘：ai_doc.py check --doc 编号 单条收尾校验与已启用派生过期提示（selftest_docs 36/36）。⑤ P-049 fall 只读证据：存在第二 worktree（.codex/worktrees/.../fall，3 个脏改 Java 文件与 4 个未跟踪 new dualGrid 文件）、主树 audit 多会话时段重叠、procs.json 有相隔 5 秒的重复 gradlew、T-034 要求正式保存串行；设计待确认。⑥ P-048 待实现；素材闸门漏检归 fall 项目侧。\n2026-12-24 人工终端应用与收尾：git apply tools/p046-pending-race.patch 与 tools/p050-plan-shell.patch 成功并提交 e0374e8（含 .agov/hook/README.md、INSTALLATION.json、UPSTREAM.md）；selftest 107/107、tools/ci.py 全部通过、selftest_docs 在 ci 的 UTF-8 环境 36/36；PS 5.1 直接运行 selftest_docs 为 35/36，用例 31 中文提示被控制台代码页输出成 GBK 乱码，归类环境非产品缺陷，本地 UTF-8 复跑 36/36。P-046、P-047 已 resolve；P-053 blocked-check 记录本轮设计拒绝，随收尾 resolve 到本条。剩余 P-048、P-049 与 T-028 宿主探针。\n2026-12-24 根因修复（授权判定与超时）：上一次降 plan 的直接原因是 mode.classify_detail 对会话槽返回 plan/negation（槽 msg_sha ae87a949145e 与消息时间对齐；非超时）。根因是英文否定/疑问黑名单扫描未与长文本引用、代码围栏、日志正文分离，且仅在多行末行含 CJK 时收窄，宿主 payload 形态变化即扫描整段导致末尾 do 被日志否定词否决。结构修复补丁 tools/mode-classify-scope.patch：先剥离 <long_text_quote> 引用块得 clean，在 clean 上判围栏奇偶，再剥离成对围栏得指令区，取最后非空行检查中文否定/疑问与英文否定/助动词，引号只在指令区检查，do 仍按完整消息末尾匹配；selftest 用例 105 扩断言、用例数保持 107，.agov/hook/README.md 同步；补丁待人工终端应用。hook 超时模板 10→30 秒已修改 skill/assets/hooks/workbuddy.json、.trae/hooks.json、.codex/hooks.json 并同步 references 与使用说明书。验证：补丁临时副本 selftest 107/107、39 项边界矩阵通过。\n2026-12-24 人工终端应用与收尾：git apply tools/mode-classify-scope.patch 成功并提交 8cdb683（.agov/hook/README.md、mode.py、selftest.py），规则指纹更新为 647321009c45；selftest 107/107、tools/ci.py 全部通过；selftest_docs 在 PS 5.1 下 35/36（用例 31 中文提示被控制台代码页输出成 GBK 乱码，归类环境；ci 的 UTF-8 环境 36/36）。挂起账本为空。超时 30 秒对当前 WorkBuddy 用户级 settings.json 需人工重装接线后生效。\n2026-12-25 核查（D-046 分流）：P-050/051/052 已落盘；P-048（build 轮注入授权范围+首步回显）与 P-049（挂起项/待办会话归属与关闭保护）在 mode.py/pending.py 无实现却被 resolve 到本条，重开为挂起项 P-062/P-063，本条保留待办。\n2026-12-25 本轮：P-062/063/064 已 promote 为 T-031/T-032/T-033；fall 12-25 新审计见 D-049 与 T-034/T-035（日志工具、只读白名单缺口补丁已备待人工终端应用）。\n2026-12-26 清理关闭：P-050/051/052 已落盘；P-048/049/058 已转正为 T-031/T-032/T-033，本容器条无剩余动作。"
         }
       ],
       "outgoing": [],
@@ -9784,6 +9876,11 @@
               "section": "进展",
               "seq": 3,
               "line": 6
+            },
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 7
             }
           ]
         },
@@ -9795,6 +9892,11 @@
               "section": "进展",
               "seq": 3,
               "line": 6
+            },
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 7
             }
           ]
         },
@@ -9806,6 +9908,11 @@
               "section": "进展",
               "seq": 3,
               "line": 6
+            },
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 7
             }
           ]
         },
@@ -9925,6 +10032,16 @@
           "rev": 10,
           "ts": "2026-12-25T18:01:17",
           "op": "update"
+        },
+        {
+          "rev": 11,
+          "ts": "2026-12-26T23:25:00",
+          "op": "update"
+        },
+        {
+          "rev": 12,
+          "ts": "2026-12-26T23:25:01",
+          "op": "status"
         }
       ]
     },
@@ -9935,7 +10052,7 @@
       "status": "待办",
       "seq": 30,
       "created": "2026-12-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "tools/release.py",
@@ -9957,7 +10074,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-25 复核（D-046 分流）：codex-feedback 补丁已应用（P-055/P-056 已关闭），剩余 Codex/插件覆盖探针与模板 fail-open 加固，保留待办。"
+          "body": "2026-12-25 复核（D-046 分流）：codex-feedback 补丁已应用（P-055/P-056 已关闭），剩余 Codex/插件覆盖探针与模板 fail-open 加固，保留待办。\n2026-12-26 清理收窄：codex-feedback 补丁已应用；剩余模板在脚本/解释器缺失时返回退出码 2 的 fail-open 加固与 Codex/插件覆盖探针（探针部分与 T-027 合并跟踪）。"
         }
       ],
       "outgoing": [],
@@ -9993,6 +10110,11 @@
               "section": "验收",
               "seq": 2,
               "line": 1
+            },
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 2
             }
           ]
         }
@@ -10081,6 +10203,11 @@
           "rev": 6,
           "ts": "2026-12-25T18:15:38",
           "op": "status"
+        },
+        {
+          "rev": 7,
+          "ts": "2026-12-26T23:26:17",
+          "op": "update"
         }
       ]
     },
@@ -10156,6 +10283,11 @@
               "section": "进展",
               "seq": 3,
               "line": 6
+            },
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 7
             }
           ]
         }
@@ -10248,6 +10380,11 @@
               "section": "进展",
               "seq": 3,
               "line": 6
+            },
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 7
             }
           ]
         }
@@ -10328,6 +10465,11 @@
               "section": "进展",
               "seq": 3,
               "line": 6
+            },
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 7
             }
           ]
         }
@@ -10347,10 +10489,10 @@
       "id": "T-034",
       "kind": "todo",
       "title": "日志分析工具：doctor 两代审计聚合/误拒候选/JSON 与 feedback report 数据底稿",
-      "status": "待办",
+      "status": "已完成",
       "seq": 34,
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "supersedes": null,
       "deleted_at": null,
       "anchor": ".agov/hook/doctor.py;.agov/hook/feedback.py",
@@ -10372,7 +10514,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-25 补丁已备 tools/audit-report.patch（doctor 两代/聚合/--json，feedback report 只读底稿）；临时副本应用后 selftest 107/107，fall 数据候选 8 条；待人工终端 git apply 后 release.py。\n2026-12-25 补丁已应用并提交 41c4c6f；待下游 fall 升级后验证 doctor --denies --group 两代读取与候选。"
+          "body": "2026-12-25 补丁已备 tools/audit-report.patch（doctor 两代/聚合/--json，feedback report 只读底稿）；临时副本应用后 selftest 107/107，fall 数据候选 8 条；待人工终端 git apply 后 release.py。\n2026-12-25 补丁已应用并提交 41c4c6f；待下游 fall 升级后验证 doctor --denies --group 两代读取与候选。\n2026-12-26 清理关闭：补丁已应用（41c4c6f），doctor 两代审计/--group/--json 在位；剩余下游 fall 升级验证并入 T-039。"
         }
       ],
       "outgoing": [],
@@ -10386,6 +10528,17 @@
               "section": "目标",
               "seq": 1,
               "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-039",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 3
             }
           ]
         }
@@ -10417,6 +10570,17 @@
               "line": 6
             }
           ]
+        },
+        {
+          "id": "T-039",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 1
+            }
+          ]
         }
       ],
       "superseded_by": [],
@@ -10442,6 +10606,16 @@
           "rev": 4,
           "ts": "2026-12-25T18:17:52",
           "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-26T23:25:05",
+          "op": "update"
+        },
+        {
+          "rev": 6,
+          "ts": "2026-12-26T23:25:06",
+          "op": "status"
         }
       ]
     },
@@ -10449,10 +10623,10 @@
       "id": "T-035",
       "kind": "todo",
       "title": "只读白名单缺口：git check-ignore、javap、xargs 只读、ForEach-Object 只读块",
-      "status": "待办",
+      "status": "已完成",
       "seq": 35,
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "supersedes": null,
       "deleted_at": null,
       "anchor": ".agov/hook/cmd_policy.py",
@@ -10474,12 +10648,24 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-25 补丁已备 tools/plan-readonly-gaps.patch（check-ignore/javap/xargs/ForEach-Object 只读块）；临时副本应用后 selftest 107/107；直接 sqlite3 与回环 HTTP 不放开；待人工终端应用。\n2026-12-25 补丁已应用并提交 41c4c6f；待下游 fall 升级后复测误拒候选归零。"
+          "body": "2026-12-25 补丁已备 tools/plan-readonly-gaps.patch（check-ignore/javap/xargs/ForEach-Object 只读块）；临时副本应用后 selftest 107/107；直接 sqlite3 与回环 HTTP 不放开；待人工终端应用。\n2026-12-25 补丁已应用并提交 41c4c6f；待下游 fall 升级后复测误拒候选归零。\n2026-12-26 清理关闭：cmd_policy 已含 check-ignore/javap/xargs/ForEach-Object 只读块（补丁已应用 41c4c6f）；剩余下游 fall 复测误拒候选归零并入 T-039。"
         }
       ],
       "outgoing": [],
       "incoming": [],
-      "mentions": [],
+      "mentions": [
+        {
+          "id": "T-039",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 3
+            }
+          ]
+        }
+      ],
       "mentioned_by": [
         {
           "id": "D-049",
@@ -10524,6 +10710,17 @@
               "line": 6
             }
           ]
+        },
+        {
+          "id": "T-039",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 1
+            }
+          ]
         }
       ],
       "superseded_by": [],
@@ -10549,6 +10746,16 @@
           "rev": 4,
           "ts": "2026-12-25T18:17:53",
           "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-26T23:25:10",
+          "op": "update"
+        },
+        {
+          "rev": 6,
+          "ts": "2026-12-26T23:25:11",
+          "op": "status"
         }
       ]
     },
@@ -10695,7 +10902,7 @@
       "id": "T-038",
       "kind": "todo",
       "title": "R-PROTECTED Python 动态写目标分析补强（当前无法解析时回退行内扫描）",
-      "status": "待办",
+      "status": "搁置",
       "seq": 38,
       "created": "2026-12-26",
       "updated": "2026-12-26",
@@ -10720,7 +10927,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 进展：py_analysis 已解析 Path.cwd()/Path(\".\")/os.getcwd() 动态根；unknown 不再整段扫 raw，改为只查写/执行 sink 及其传递赋值的受保护字面量（注释/无关替换数据放行，sink 内受保护字面量/变量别名/exec 仍拒，无法解析脚本回退行内扫描）；selftest 已补动态根正反例。剩余：任意未知变量/函数调用返回值的路径仍无法完全静态解析，保持待办观察真实误伤再补。"
+          "body": "2026-12-26 进展：py_analysis 已解析 Path.cwd()/Path(\".\")/os.getcwd() 动态根；unknown 不再整段扫 raw，改为只查写/执行 sink 及其传递赋值的受保护字面量（注释/无关替换数据放行，sink 内受保护字面量/变量别名/exec 仍拒，无法解析脚本回退行内扫描）；selftest 已补动态根正反例。剩余：任意未知变量/函数调用返回值的路径仍无法完全静态解析，保持待办观察真实误伤再补。\n2026-12-26 清理：动态根与 unknown 风险字面量分析已落地；剩余任意未知变量/函数返回值的静态解析无验收口径，转搁置观察真实误伤后再开。"
         }
       ],
       "outgoing": [],
@@ -10757,6 +10964,16 @@
           "rev": 3,
           "ts": "2026-12-26T15:13:00",
           "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-26T23:25:20",
+          "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-26T23:25:21",
+          "op": "status"
         }
       ]
     },
@@ -10784,11 +11001,40 @@
           "kind": "验收",
           "heading": "验收",
           "body": "fall 仓库按新版产物 install.cmd 升级并重启宿主后，逐项给出通过/不通过与命令输出摘要；框架侧缺陷按 pending.py add --kind defect 回传 P-xxx；剩余下游项（E2E 断言、业务库停服提交）有结论或明确记录。"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-26 承接：并入原 T-034/T-035 的下游 fall 升级验证——doctor --denies --group 读两代审计且误拒候选可用、只读白名单误拒候选归零。"
         }
       ],
       "outgoing": [],
       "incoming": [],
-      "mentions": [],
+      "mentions": [
+        {
+          "id": "T-034",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-035",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "mentioned_by": [
         {
           "id": "D-059",
@@ -10811,6 +11057,28 @@
               "line": 1
             }
           ]
+        },
+        {
+          "id": "T-034",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "id": "T-035",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 3
+            }
+          ]
         }
       ],
       "superseded_by": [],
@@ -10821,6 +11089,11 @@
           "rev": 1,
           "ts": "2026-12-26T18:04:32",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-26T23:25:30",
+          "op": "update"
         }
       ]
     },
@@ -11034,11 +11307,29 @@
           "kind": "验收",
           "heading": "验收",
           "body": "待明确（由挂起项 P-008 转正，需补充可验收标准）"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-26 清理收窄：宿主事件覆盖矩阵已由 T-053 落入 doctor（host_coverage）；剩余只读误拒候选覆盖全窗口并补动词/控制流/heredoc、记录 hook 开始/完成/耗时（暴露 30s 超时）、check_all --strict 或 triggers scope 零匹配失败、report 合并 audit+feedback 底稿。"
         }
       ],
       "outgoing": [],
       "incoming": [],
-      "mentions": [],
+      "mentions": [
+        {
+          "id": "T-053",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "mentioned_by": [
         {
           "id": "M-002",
@@ -11060,13 +11351,18 @@
           "rev": 1,
           "ts": "2026-12-26T21:25:55",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-26T23:26:18",
+          "op": "update"
         }
       ]
     },
     {
       "id": "T-044",
       "kind": "todo",
-      "title": "W4 自迭代：../agov-wt/corpus.json 32 条固化为回归语料；新增 evaluation/replay_audit.py 按 rules 指纹对比新旧判定并接入 tools/ci.py；摩擦指标（按 mode/adapter/rule 拒绝率、只读候选、deny 后重试/授权后放行）；归档 evaluation/feedback/2026-12-26-*.md 并在 M-001 记裁决与关联用例。",
+      "title": "W4 自迭代剩余：摩擦指标、归档 2026-12-26 反馈与 M-001 裁决（语料/replay_audit/ci 已由 D-064 完成）",
       "status": "待办",
       "seq": 44,
       "created": "2026-12-26",
@@ -11087,11 +11383,28 @@
           "kind": "验收",
           "heading": "验收",
           "body": "待明确（由挂起项 P-009 转正，需补充可验收标准）"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-26 清理收窄：语料 evaluation/corpus/deny-corpus.json 与 deny-baseline.json、evaluation/replay_audit.py 与 tools/ci.py 接入已由 D-064 完成；剩余摩擦指标（按 mode/adapter/rule 拒绝率、只读候选、deny 后重试/授权后放行）、归档 evaluation/feedback/2026-12-26-*.md、M-001 裁决与关联用例；原 ../agov-wt/corpus.json 口径已改为 evaluation/corpus/deny-corpus.json。"
         }
       ],
       "outgoing": [],
       "incoming": [],
       "mentions": [
+        {
+          "id": "D-064",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 1
+            }
+          ]
+        },
         {
           "id": "M-001",
           "origin": "mention",
@@ -11099,6 +11412,11 @@
             {
               "section": "目标",
               "seq": 1,
+              "line": 1
+            },
+            {
+              "section": "进展",
+              "seq": 3,
               "line": 1
             }
           ]
@@ -11125,6 +11443,16 @@
           "rev": 1,
           "ts": "2026-12-26T21:25:55",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-26T23:26:10",
+          "op": "status"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-26T23:26:19",
+          "op": "update"
         }
       ]
     },
@@ -11152,6 +11480,12 @@
           "kind": "验收",
           "heading": "验收",
           "body": "待明确（由挂起项 P-010 转正，需补充可验收标准）"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-26 清理收窄：README 已写真实 state_dir（.git/agent-governance 优先，回落 .agov/state，README:210）；剩余 doctor 明确输出宿主信任与扩展加载状态，并在 README 记录把状态目录误判为 .agov/state 的来源。"
         }
       ],
       "outgoing": [],
@@ -11178,6 +11512,11 @@
           "rev": 1,
           "ts": "2026-12-26T21:25:55",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-26T23:26:20",
+          "op": "update"
         }
       ]
     },
@@ -11243,7 +11582,7 @@
       "id": "T-047",
       "kind": "todo",
       "title": "L-1 限制单一真源：.agov/hook/_common.py 建 LIMITS 表（名称/默认值/超限行为:拒或截断+记len/可否 config 覆盖），config.json 增 limits.* 覆盖，doctor 输出生效限制表；各模块常量改引用它，禁止散落硬编码数字。",
-      "status": "待办",
+      "status": "已完成",
       "seq": 47,
       "created": "2026-12-26",
       "updated": "2026-12-26",
@@ -11263,11 +11602,40 @@
           "kind": "验收",
           "heading": "验收",
           "body": "待明确（由挂起项 P-012 转正，需补充可验收标准）"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-26 清理关闭：_common.LIMITS 表、config limits.* 覆盖与 doctor 生效限制表已落地；仍散落的硬编码上限（check_knowledge.py MAX_RANGE_SPAN=1000、py_analysis.py SQL_MAX=4000）并入 T-050/T-049 跟踪。"
         }
       ],
       "outgoing": [],
       "incoming": [],
-      "mentions": [],
+      "mentions": [
+        {
+          "id": "T-049",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-050",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "mentioned_by": [
         {
           "id": "M-002",
@@ -11276,6 +11644,17 @@
             {
               "section": "步骤",
               "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-050",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
               "line": 1
             }
           ]
@@ -11289,6 +11668,16 @@
           "rev": 1,
           "ts": "2026-12-26T21:25:55",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-26T23:25:15",
+          "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-26T23:25:16",
+          "op": "status"
         }
       ]
     },
@@ -11316,6 +11705,12 @@
           "kind": "验收",
           "heading": "验收",
           "body": "待明确（由挂起项 P-013 转正，需补充可验收标准）"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-26 清理收窄：MAX_TEXT 2000/MAX_TARGET 300（LIMITS 可配）与 --text-file 已生效；仅剩 pending.py:297 的 target[:23] 显示截断，需改可配或去限并同步 selftest 长度用例。"
         }
       ],
       "outgoing": [],
@@ -11330,6 +11725,11 @@
           "rev": 1,
           "ts": "2026-12-26T21:25:55",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-26T23:26:20",
+          "op": "update"
         }
       ]
     },
@@ -11357,6 +11757,12 @@
           "kind": "验收",
           "heading": "验收",
           "body": "待明确（由挂起项 P-014 转正，需补充可验收标准）"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-26 清理收窄：cmd_audit/reason/feedback/approval/brief 等主体已入 LIMITS；剩余 ai_doc.py 新会话摘要仍硬编码 [:400] 与 mode.py limit('brief_max') 双源（需去双源或加一致性校验），以及 reason 等截断字段补 *_len 全量长度字段。"
         }
       ],
       "outgoing": [],
@@ -11373,6 +11779,17 @@
               "line": 1
             }
           ]
+        },
+        {
+          "id": "T-047",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 1
+            }
+          ]
         }
       ],
       "superseded_by": [],
@@ -11383,6 +11800,11 @@
           "rev": 1,
           "ts": "2026-12-26T21:25:55",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-26T23:26:21",
+          "op": "update"
         }
       ]
     },
@@ -11410,11 +11832,29 @@
           "kind": "验收",
           "heading": "验收",
           "body": "待明确（由挂起项 P-015 转正，需补充可验收标准）"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-26 清理收窄：max_code/sql_max/sql_limit_max/mode_max_slots/audit_max_bytes 已入 LIMITS；剩余 skill/scripts/check_knowledge.py:67 MAX_RANGE_SPAN=1000、py_analysis.py SQL_MAX=4000 等散落上限入 LIMITS（并承接原 T-047 残留），README 补限制表与超限行为，selftest 补超限边界。"
         }
       ],
       "outgoing": [],
       "incoming": [],
-      "mentions": [],
+      "mentions": [
+        {
+          "id": "T-047",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "mentioned_by": [
         {
           "id": "M-002",
@@ -11423,6 +11863,17 @@
             {
               "section": "步骤",
               "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-047",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
               "line": 1
             }
           ]
@@ -11436,6 +11887,11 @@
           "rev": 1,
           "ts": "2026-12-26T21:25:55",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-26T23:26:22",
+          "op": "update"
         }
       ]
     },
@@ -11600,6 +12056,17 @@
               "line": 3
             }
           ]
+        },
+        {
+          "id": "T-043",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 1
+            }
+          ]
         }
       ],
       "superseded_by": [],
@@ -11731,7 +12198,7 @@
       "id": "T-056",
       "kind": "todo",
       "title": "四宿主多代理血缘探针（请各宿主 AI 认领并标记）：Codex/WorkBuddy/Trae 实测子代理会话是否携带父会话标识（SubagentStart/PostToolUse 等事件字段）并可传 parent_session_id；有则回填 doctor 矩阵，无血缘标未知。pi 已实测（env AGENT_GOVERNANCE_SESSION_ID → delegated 槽）。",
-      "status": "待办",
+      "status": "已完成",
       "seq": 56,
       "created": "2026-12-26",
       "updated": "2026-12-26",
@@ -11756,12 +12223,35 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 WorkBuddy 实测（本机 WorkBuddy 会话，审计与 modes 槽证据）：子代理（Agent 派发 agent-9fa69144）内 Read 调用触发 PreToolUse，审计 session=af2cd084b40c 与父会话同一 session_id、无独立子槽，mode=build 随父槽；audit runtime 无 agent_id/agent_type/parent_session_id 字段；模板只订阅 UserPromptSubmit/PreToolUse，未订阅 SubagentStart/PostToolUse，相关事件字段不可见。结论：WorkBuddy 子代理调用沿用父会话槽（继承父模式，有会话标识血缘，但无独立 parent_session_id 传递字段）；doctor 矩阵 workbuddy 行改「已实测」的补丁见 tools/workbuddy-lineage.patch（doctor.py+selftest.py，临时副本应用后 selftest 107/107），待人工终端 git apply 后 release.py。剩余：codex、trae 两宿主未探。"
+          "body": "2026-12-26 WorkBuddy 实测（本机 WorkBuddy 会话，审计与 modes 槽证据）：子代理（Agent 派发 agent-9fa69144）内 Read 调用触发 PreToolUse，审计 session=af2cd084b40c 与父会话同一 session_id、无独立子槽，mode=build 随父槽；audit runtime 无 agent_id/agent_type/parent_session_id 字段；模板只订阅 UserPromptSubmit/PreToolUse，未订阅 SubagentStart/PostToolUse，相关事件字段不可见。结论：WorkBuddy 子代理调用沿用父会话槽（继承父模式，有会话标识血缘，但无独立 parent_session_id 传递字段）；doctor 矩阵 workbuddy 行改「已实测」的补丁见 tools/workbuddy-lineage.patch（doctor.py+selftest.py，临时副本应用后 selftest 107/107），待人工终端 git apply 后 release.py。剩余：codex、trae 两宿主未探。\n2026-12-26 清理关闭并拆分：pi 与 WorkBuddy 已实测（WorkBuddy 子代理沿用父会话槽、同 session、无独立 parent_session_id；doctor workbuddy 行已实测）；剩余 Trae 探针并入 T-026、Codex 探针并入 T-027。"
         }
       ],
       "outgoing": [],
       "incoming": [],
-      "mentions": [],
+      "mentions": [
+        {
+          "id": "T-026",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 2
+            }
+          ]
+        },
+        {
+          "id": "T-027",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 2
+            }
+          ]
+        }
+      ],
       "mentioned_by": [
         {
           "id": "D-039",
@@ -11784,6 +12274,39 @@
               "line": 1
             }
           ]
+        },
+        {
+          "id": "T-026",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 2
+            }
+          ]
+        },
+        {
+          "id": "T-027",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 2
+            }
+          ]
+        },
+        {
+          "id": "T-028",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 4
+            }
+          ]
         }
       ],
       "superseded_by": [],
@@ -11799,6 +12322,16 @@
           "rev": 2,
           "ts": "2026-12-26T22:36:41",
           "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-26T23:25:26",
+          "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-26T23:25:26",
+          "op": "status"
         }
       ]
     },
