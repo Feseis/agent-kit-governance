@@ -28,6 +28,7 @@ AGENTS_MAX_CHARS = 8000
 HOST_COVERAGE_NOTES = (
     (".trae/hooks.json",
      "Trae：DeleteFile 不触发 PreToolUse（删除红线与 plan 写保护需宿主权限审批兜底）；"
+     "当前模板只有 UserPromptSubmit/PreToolUse，缺 SubagentStart/PostToolUse；"
      "接入后按 .agov/hook/README.md「宿主工具覆盖检查」逐项探针"),
     (".codex/hooks.json",
      "Codex：apply_patch 覆盖依赖宿主版本；/hooks 命令串变化会静默失效；hook 脚本/解释器缺失时命令可能以非 2 退出导致 fail-open；未覆盖时靠审批/沙箱；"
@@ -99,6 +100,170 @@ def host_coverage(root) -> list:
     return out
 
 
+HOST_EXPECTED_EVENTS = {
+    "trae": ("UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStart"),
+    "codex": ("UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStart",
+              "SessionStart", "PermissionRequest"),
+    "workbuddy": ("UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStart"),
+    "pi": ("input", "context", "tool_call"),
+}
+
+
+def _hook_events_from_file(path: Path) -> tuple:
+    """读取 hooks 配置文件里已订阅的事件名；解析失败返回 ([], 原因)。"""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as exc:
+        return [], "不可读（%s）" % type(exc).__name__
+    except Exception:
+        return [], "JSON 不可解析"
+    hooks = data.get("hooks") if isinstance(data, dict) else None
+    if not isinstance(hooks, dict):
+        return [], "缺 hooks 对象"
+    events = sorted(str(k) for k in hooks if hooks.get(k))
+    return events, ""
+
+
+def host_event_matrix(root) -> list:
+    """宿主事件覆盖矩阵：从模板/配置/扩展文件读取已配置事件，缺项明确列出（无法探测写未知）。"""
+    root = Path(root)
+    rows = []
+
+    def add_row(host, source_files, events, notes):
+        expected = list(HOST_EXPECTED_EVENTS.get(host, ()))
+        if host == "pi":
+            present_events = [e for e in expected if e in events]
+        else:
+            present_events = [e for e in expected if e in events]
+        missing = [e for e in expected if e not in present_events]
+        rows.append({"host": host, "configs": [str(p) for p in source_files],
+                     "present": bool(source_files),
+                     "events": present_events,
+                     "configured_events": sorted(set(events)),
+                     "missing": missing, "notes": notes})
+
+    # Trae
+    trae = root / ".trae" / "hooks.json"
+    if trae.is_file():
+        ev, err = _hook_events_from_file(trae)
+        add_row("trae", [".trae/hooks.json"], ev,
+                err or ("模板仅 UserPromptSubmit/PreToolUse，缺 SubagentStart/PostToolUse；"
+                        "DeleteFile 不触发 PreToolUse"))
+    else:
+        add_row("trae", [], [], "未找到 .trae/hooks.json")
+    # Codex
+    codex = root / ".codex" / "hooks.json"
+    if codex.is_file():
+        ev, err = _hook_events_from_file(codex)
+        add_row("codex", [".codex/hooks.json"], ev, err or "")
+    else:
+        add_row("codex", [], [], "未找到 .codex/hooks.json")
+    # WorkBuddy（用户级优先，兼容项目级旧配置）
+    wb_files, wb_events, wb_errs = [], [], []
+    for path in _workbuddy_settings_paths():
+        if path.is_file():
+            wb_files.append(str(path))
+            ev, err = _hook_events_from_file(path)
+            wb_events.extend(ev)
+            if err:
+                wb_errs.append(err)
+    legacy = root / ".codebuddy" / "settings.json"
+    if legacy.is_file() and not wb_files:
+        wb_files.append(str(legacy))
+        ev, err = _hook_events_from_file(legacy)
+        wb_events.extend(ev)
+        if err:
+            wb_errs.append(err)
+    if wb_files:
+        add_row("workbuddy", wb_files, sorted(set(wb_events)),
+                "；".join(wb_errs) or "用户级 settings.json；新会话/重启后确认已加载")
+    else:
+        add_row("workbuddy", [], [], "未找到 WorkBuddy 用户级 settings.json")
+    # pi（扩展源文件中的事件）
+    pi = root / ".pi" / "extensions" / "agent-governance.ts"
+    if pi.is_file():
+        try:
+            text = pi.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            text = ""
+        ev = [e for e in ("input", "context", "tool_call") if e in text]
+        add_row("pi", [".pi/extensions/agent-governance.ts"], ev,
+                "project trust 资源：未信任时不加载（无判定无审计）")
+    else:
+        add_row("pi", [], [], "未找到 .pi/extensions/agent-governance.ts")
+    return rows
+
+
+def host_event_coverage_line(row: dict) -> str:
+    """事件覆盖矩阵单行摘要。"""
+    if not row.get("present"):
+        return "%s=未配置（缺 %s）" % (row["host"], "、".join(row.get("missing") or []))
+    missing = row.get("missing") or []
+    return "%s=已配置 %s%s" % (
+        row["host"], "、".join(row.get("events") or []) or "无",
+        ("；缺 " + "、".join(missing)) if missing else "")
+
+
+def host_adapter_evidence(sd=None, since: str = "") -> dict:
+    """从审计与反馈事件读取各 adapter 最近一次宿主调用时间（只读，缺证据返回空）。"""
+    sd = Path(sd) if sd is not None else C.state_dir(create=False)
+    latest = {}
+    try:
+        for _raw, rec in _all_audit_records(sd, since):
+            if rec.get("host") is not True:
+                continue
+            meta = rec.get("runtime") if isinstance(rec.get("runtime"), dict) else {}
+            adapter = str(meta.get("adapter") or "legacy")
+            ts = str(rec.get("ts") or "")
+            if ts and ts > latest.get(adapter, {}).get("ts", ""):
+                latest[adapter] = {"ts": ts, "source": "audit"}
+    except Exception:
+        pass
+    try:
+        import feedback as feedback_mod
+        for e in feedback_mod.load_events(since):
+            if e.get("kind") not in ("policy", "prompt", "mode"):
+                continue
+            adapter = str(e.get("adapter") or "")
+            ts = str(e.get("ts") or "")
+            if not adapter or not ts:
+                continue
+            if ts > latest.get(adapter, {}).get("ts", ""):
+                latest[adapter] = {"ts": ts, "source": "feedback"}
+    except Exception:
+        pass
+    return latest
+
+
+def trust_and_loading(root, sd=None, since: str = "") -> tuple:
+    """项目信任与扩展加载状态：基于模板/配置/审计证据，无法探测明确写未知，不编造。"""
+    rows = {r["host"]: r for r in host_event_matrix(root)}
+    evidence = host_adapter_evidence(sd, since)
+    trust, loading = [], []
+    for host in ("trae", "codex", "workbuddy", "pi"):
+        row = rows.get(host) or {}
+        present = bool(row.get("present"))
+        ev = evidence.get(host)
+        if not present and not ev:
+            t_status, l_status = "未配置（无信任对象）", "未配置（未加载）"
+            l_detail = "未发现配置/扩展文件，也无宿主调用证据"
+        else:
+            t_status = "未知（宿主侧信任状态无法从仓库静态探测）"
+            if ev:
+                l_status = "已观测到宿主调用（仅证明窗口内加载过）"
+                l_detail = "最近宿主事件 %s（来源 %s）" % (ev.get("ts"), ev.get("source"))
+            else:
+                l_status = "配置存在但未观测到宿主调用（未知：未信任/未启用/窗口内未触发）"
+                l_detail = "仅配置/模板存在，无宿主调用审计证据"
+        trust.append({"host": host, "status": t_status,
+                      "configured": present, "events": row.get("events") or [],
+                      "missing": row.get("missing") or [],
+                      "evidence": ev})
+        loading.append({"host": host, "status": l_status, "detail": l_detail,
+                        "configured": present, "evidence": ev})
+    return trust, loading
+
+
 # 四宿主多代理（子任务）血缘能力矩阵：只列已实测/待探针/未知，不推断（D-065，T-053）
 MULTIAGENT_MATRIX = (
     ("pi", "已实测", "env AGENT_GOVERNANCE_SESSION_ID → parent_session_id → delegated 槽"),
@@ -133,9 +298,10 @@ def agents_issues(root: Path) -> list:
     text = path.read_text(encoding="utf-8", errors="replace")
     lines = text.splitlines()
     issues = []
-    if len(text) > AGENTS_MAX_CHARS:
+    max_chars = C.limit("agents_max_chars")
+    if len(text) > max_chars:
         issues.append("超过字符预算 %d：%d 字符（细则迁往 .agov/docs 或 references）"
-                      % (AGENTS_MAX_CHARS, len(text)))
+                      % (max_chars, len(text)))
     placeholders = sorted(set(re.findall(r"\{\{[^}]+\}\}", text)))
     if placeholders:
         issues.append("残留占位符：%s" % ", ".join(placeholders))
@@ -178,9 +344,14 @@ def _audit_records(path: Path, since: str = "", rules: str = "") -> list:
 
 
 def _audit_sources(sd: Path) -> list:
-    """审计文件按旧→新排列：轮转文件 audit.1.jsonl 在前，当前 audit.jsonl 在后。"""
+    """审计文件按旧→新排列：归档 audit-*.jsonl 在前，兼容 audit.1.jsonl，当前 audit.jsonl 最后。"""
     base = Path(sd)
-    return [p for p in (base / "audit.1.jsonl", base / C.AUDIT_NAME) if p.exists()]
+    paths = []
+    for p in (sorted(base.glob("audit-*.jsonl")) + [base / "audit.1.jsonl",
+                                                    base / C.AUDIT_NAME]):
+        if p.exists() and p not in paths:
+            paths.append(p)
+    return paths
 
 
 def _all_audit_records(sd: Path, since: str = "", rules: str = "") -> list:
@@ -227,6 +398,7 @@ def stats_data(sd: Path, since: str = "", rules: str = "") -> dict:
             for (rev, rule), n in sorted(cross.items(),
                                          key=lambda kv: (-kv[1], kv[0][0], kv[0][1]))
         ],
+        "rollup": C.audit_rollup(sd),
     }
 
 
@@ -262,6 +434,19 @@ def audit_stats(sd: Path, since: str = "", rules: str = "") -> int:
         print("按指纹×规则（拒绝/异常）：")
         for item in data["denies_by_rules_rule"]:
             print("  %-16s %-24s %d" % (item["rules"], item["rule"], item["count"]))
+    rollup = data.get("rollup") or {}
+    if rollup.get("by_day"):
+        print("滚动摘要（已轮转历史，按天）：")
+        for day, bucket in sorted((rollup.get("by_day") or {}).items()):
+            if isinstance(bucket, dict):
+                print("  %-24s 共%d（放行%d/拒绝%d/异常%d）" % (
+                    day, bucket.get("total", 0), bucket.get("allow", 0),
+                    bucket.get("deny", 0), bucket.get("error", 0)))
+    if rollup.get("by_day_rules"):
+        print("滚动摘要（已轮转历史，按天/规则指纹）：")
+        for day, revs in sorted((rollup.get("by_day_rules") or {}).items()):
+            if isinstance(revs, dict):
+                print("  %s：%s" % (day, json.dumps(revs, ensure_ascii=False)))
     return 0
 
 
@@ -297,53 +482,41 @@ def _cmd_shape(cmd: str) -> str:
 
 
 def _readonly_lead(cmd: str) -> bool:
-    """整条命令（跳过前导 cd/赋值）是否各段都落在只读白名单，用于标记误拒候选。"""
+    """只读误拒候选：全量审计窗口内委托 cmd_policy 解析，保守判定整条命令是否只读。
+
+    覆盖只读动词白名单（含 xargs/awk/git 只读子命令/治理脚本只读子命令）、全部残余只读的
+    控制流（for/while/if 等）与只读 heredoc/数据区（如 cat/python 只读 heredoc）。
+    任何写/删/状态/未知/无法解析都不算候选，避免误伤真拒绝。
+    """
     text = (cmd or "").strip()
-    if not text or "$(" in text or "`" in text:
-        return False
-    if re.search(r"(?im)(^|[;&|]\s*)(for|if|while|until|switch|function|try|catch)\b",
-                 text):
+    if not text:
         return False
     try:
         import cmd_policy as P
     except Exception:
         return False
-    write_words = r"(?i)\b(remove-item|rm|del|erase|set-content|out-file|add-content|clear-content|move-item|copy-item|new-item|mkdir|rename-item|tee-object|sed\s+-i)\b"
-    if re.search(write_words, text):
+    try:
+        analysis = P.analyze(text)
+    except Exception:
         return False
-    extra_verbs = {"sort", "uniq", "find", "javap", "foreach-object"}
-    extra_git = {"check-ignore"}
-    parts = _segments_of(text, P)
-    if not parts:
+    if not analysis.get("ok"):
         return False
-    for seg in parts:
-        m = re.match(r"([A-Za-z_][\w.-]*)(.*)", seg, re.S)
-        if not m:
-            return False
-        verb = m.group(1).lower()
-        rest = m.group(2)
-        if verb in ("cd", "pushd", "set-location", "sl") or re.match(
-                r"^[A-Za-z_][A-Za-z0-9_]*=", seg):
-            continue
-        if verb == "git":
-            words = [t for t in rest.split() if not t.startswith("-")]
-            if not (words and (words[0].lower() in P.GIT_READ_SUBCMDS
-                               or words[0].lower() in extra_git)):
-                return False
-        elif verb == "xargs":
-            words = [t for t in rest.split() if not t.startswith("-")]
-            if not (words and (words[0].lower() in P.READ_SIMPLE
-                               or words[0].lower() in extra_verbs)):
-                return False
-        elif verb == "find":
-            if re.search(r"(?i)(-delete|-exec\s+(rm|del|remove-item))", rest):
-                return False
-        elif verb == "sed":
-            if any(t == "-i" or t.startswith("--in-place") for t in rest.split()):
-                return False
-        elif verb not in P.READ_SIMPLE and verb not in extra_verbs:
-            return False
-    return True
+    segs = analysis.get("segments") or []
+    if not segs:
+        return False
+    if analysis.get("all_read"):
+        return True
+    if any((s.get("verb") or "").lower() in P.CONTROL_FLOW_WORDS for s in segs):
+        try:
+            if P.control_flow_all_read(segs):
+                return True
+        except Exception:
+            pass
+    # 数据区仅当所有分段自身只读（例如只读 python heredoc/cat heredoc）；exec 正文不算。
+    if any(s.get("has_data_region") for s in segs):
+        if all(s.get("cap") == "read" for s in segs):
+            return True
+    return False
 
 
 def denies_data(sd: Path, since: str = "", rules: str = "", last: int = 20,
@@ -360,7 +533,10 @@ def denies_data(sd: Path, since: str = "", rules: str = "", last: int = 20,
             "mode": rec.get("mode") or "", "tool": rec.get("tool") or "",
             "cmd": rec.get("cmd") or "", "reason": rec.get("reason") or "",
         })
-    out = {"total": len(records), "records": items}
+    out = {"total": len(records), "records": items,
+           "sources": [p.name for p in _audit_sources(sd)],
+           "window": {"start": min((str(rec.get("ts") or "") for _, rec in records), default=""),
+                      "end": max((str(rec.get("ts") or "") for _, rec in records), default="")}}
     if group:
         by_rule = defaultdict(int)
         by_rev = defaultdict(int)
@@ -458,8 +634,7 @@ def main() -> int:
             return 2
     if args.diagnostic:
         state, origin = C.state_location()
-        current = state / C.AUDIT_NAME
-        paths = (state / "audit.1.jsonl", current)
+        paths = _audit_sources(state)
         status = "absent"
         records = []
         try:
@@ -475,15 +650,23 @@ def main() -> int:
             evidence = {key: value[-limit:] for key, value in evidence.items()}
         import feedback as feedback_mod
         cfg = C.load_config()
+        root = C.repo_root()
         effective_limits, _overridden = limits_view(cfg)
+        trust, loading = trust_and_loading(root, state, since)
         print(json.dumps({
             "version": 1, "doctor_python": sys.executable,
-            "state": {"path": str(state), "source": origin, "audit": status, "writable": None},
+            "state": {"path": str(state), "source": origin, "audit": status, "writable": None,
+                      "note": "默认 .git/agent-governance；.agov/state 仅非 git 回落或显式覆盖"},
             "feedback": {"enabled": cfg.get("feedback_enabled") is not False,
                          "files": len(feedback_mod.event_files()),
                          "events": len(feedback_mod.load_events(since))},
             "limits": effective_limits,
-            "coverage_notes": host_coverage(C.repo_root()), "evidence": evidence,
+            "coverage_notes": host_coverage(root), "evidence": evidence,
+            "event_coverage": host_event_matrix(root),
+            "project_trust": trust,
+            "extension_loading": loading,
+            "audit_sources": [str(p) for p in paths],
+            "rollup": C.audit_rollup(state),
             "multiagent": [{"host": h, "state": st, "detail": d}
                             for h, st, d in multiagent_matrix()],
             "commands": ["python -X utf8 .agov/hook/doctor.py --stats --denies",
@@ -548,6 +731,7 @@ def main() -> int:
 
     sd, source = C.state_location()
     _line("state", "%s（来源 %s，写入能力需实际证据）" % (sd, source))
+    _line("状态说明", "默认 .git/agent-governance；.agov/state 仅非 git 仓库回落或显式 AGENT_GOVERNANCE_STATE 覆盖（见 README）")
 
     cfg = C.load_config()
     _line("config", json.dumps({k: cfg.get(k) for k in
@@ -563,6 +747,12 @@ def main() -> int:
     _line("多代理", "；".join("%s=%s" % (h, st) for h, st, _ in multiagent_matrix()))
     for host, state, detail in multiagent_matrix():
         _line("", "%s：%s（%s）" % (host, state, detail))
+    event_rows = host_event_matrix(root)
+    _line("事件覆盖", "；".join(host_event_coverage_line(r) for r in event_rows))
+    trust_state, loading_state = trust_and_loading(root, sd)
+    _line("项目信任", "；".join("%s=%s" % (x["host"], x["status"]) for x in trust_state))
+    for item in loading_state:
+        _line("扩展加载", "%s：%s（%s）" % (item["host"], item["status"], item["detail"]))
 
     manual = C.load_mode(C.MANUAL_SESSION)
     slots = C.list_modes()

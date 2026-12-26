@@ -2,13 +2,18 @@
 """会话挂起账本：记录未落盘的遗留项、延后取舍、占位入口、已知限制、框架缺陷与被阻塞验证。
 
 用法：
-  python .agov/hook/pending.py add --kind proposed --text "..." [--target ...]
+  python .agov/hook/pending.py add --kind proposed --text "..." [--text-file 文件]
+      [--target ...] [--session ID] [--owner 归属] [--batch 批次]
   python .agov/hook/pending.py list [--json] [--all]
-  python .agov/hook/pending.py resolve P-001 --ref T-005
-  python .agov/hook/pending.py drop P-001 --reason "..."
+  python .agov/hook/pending.py resolve P-001 --ref T-005 [--session ID] [--takeover]
+  python .agov/hook/pending.py drop P-001 --reason "..." [--session ID] [--takeover]
 
 类型：proposed（plan 阶段待转正暂存，build 用 ai_doc.py promote-pending 转 T-xxx；旧 todo 兼容映射）、
 deferred/placeholder/limit/defect/blocked-check。resolve 必须带非空 --ref。
+归属：记录带 session_id/owner/batch；--session 缺省取环境变量 AGENT_GOVERNANCE_SESSION_ID，
+owner 缺省取 AGENT_GOVERNANCE_OWNER 或回填 session_id，batch 缺省取 AGENT_GOVERNANCE_BATCH。
+旧记录缺这些字段按空值兼容（可关闭）；已有 session_id 的记录只允许同会话关闭，
+跨会话（含无会话调用）默认拒绝，确需接管时显式加 --takeover。
 存储：状态目录下的 pending.jsonl（默认 <repo>/.git/agent-governance/，非 git 回落 .agov/state/）。
 只追加事件，不改仓库、文档库或业务文件；plan 下只允许 add/list，resolve/drop 由 gate 限制在 build。
 """
@@ -32,6 +37,9 @@ PENDING_LOCK_TIMEOUT = 5.0
 MAX_OPEN = C.limit("pending_max_open")
 MAX_TEXT = C.limit("pending_max_text")
 MAX_TARGET = C.limit("pending_max_target")
+SESSION_ENV = "AGENT_GOVERNANCE_SESSION_ID"
+OWNER_ENV = "AGENT_GOVERNANCE_OWNER"
+BATCH_ENV = "AGENT_GOVERNANCE_BATCH"
 ID_RE = re.compile(r"^P-\d{3,}$")
 
 
@@ -42,6 +50,12 @@ def _clean(value, max_len: int, label: str, required: bool = True) -> str:
     if len(text) > max_len:
         raise ValueError("%s 过长（实际 %d 字，上限 %d 字）" % (label, len(text), max_len))
     return text
+
+
+def _meta(value, env_name: str) -> str:
+    """归属元数据（会话/归属/批次）：显式参数优先，缺省读约定环境变量。"""
+    raw = value if value is not None else os.environ.get(env_name, "")
+    return re.sub(r"\s+", " ", str(raw or "")).strip()
 
 
 def _now() -> str:
@@ -155,9 +169,14 @@ def _fold(events: list):
                 "text": str(ev.get("text") or ""),
                 "target": str(ev.get("target") or ""),
                 "ts": str(ev.get("ts") or ""),
+                "session_id": str(ev.get("session_id") or ""),
+                "owner": str(ev.get("owner") or ""),
+                "batch": str(ev.get("batch") or ""),
                 "status": "open",
                 "ref": "",
                 "reason": "",
+                "closed_by": "",
+                "takeover": False,
             }
             order.append(pid)
         elif ev.get("ev") in ("resolve", "drop"):
@@ -168,6 +187,8 @@ def _fold(events: list):
             item["status"] = "resolved" if ev.get("ev") == "resolve" else "dropped"
             item["ref"] = str(ev.get("ref") or "")
             item["reason"] = str(ev.get("reason") or "")
+            item["closed_by"] = str(ev.get("session_id") or "")
+            item["takeover"] = bool(ev.get("takeover"))
     return items, order
 
 
@@ -210,7 +231,8 @@ def _next_id(events: list) -> str:
 
 
 @_writing()
-def add_item(kind: str, text: str, target: str = "") -> dict:
+def add_item(kind: str, text: str, target: str = "", session_id: str = None,
+             owner: str = None, batch: str = None) -> dict:
     kind = KIND_ALIASES.get(str(kind or "").strip(), str(kind or "").strip())
     if kind not in KINDS:
         raise ValueError("kind 必须是 %s 之一（旧 todo 兼容映射为 proposed）" % "/".join(KINDS))
@@ -219,6 +241,9 @@ def add_item(kind: str, text: str, target: str = "") -> dict:
     max_open = C.limit("pending_max_open")
     text = _clean(text, max_text, "text")
     target = _clean(target, max_target, "target", required=False)
+    session_id = _meta(session_id, SESSION_ENV)
+    owner = _meta(owner, OWNER_ENV) or session_id
+    batch = _meta(batch, BATCH_ENV)
     _path, events = _load_events()
     items, _ = _fold(events)
     open_count = sum(i["status"] == "open" for i in items.values())
@@ -231,20 +256,34 @@ def add_item(kind: str, text: str, target: str = "") -> dict:
         "text": text,
         "target": target,
         "ts": _now(),
+        "session_id": session_id,
+        "owner": owner,
+        "batch": batch,
     }
     _append(rec)
-    return {k: rec[k] for k in ("id", "kind", "text", "target", "ts")}
+    return {k: rec[k] for k in ("id", "kind", "text", "target", "ts",
+                                "session_id", "owner", "batch")}
 
 
 @_writing()
-def _close(pid: str, ev: str, ref: str = "", reason: str = "") -> dict:
+def _close(pid: str, ev: str, ref: str = "", reason: str = "",
+           session_id: str = None, takeover: bool = False) -> dict:
     pid = str(pid or "").strip()
+    caller = _meta(session_id, SESSION_ENV)
     _path, events = _load_events()
     items, _order = _fold(events)
     item = items.get(pid)
     if not item or item["status"] != "open":
         raise ValueError("未找到打开状态的挂起项：%s" % pid)
-    rec = {"ev": ev, "id": pid, "ts": _now()}
+    owner_sid = str(item.get("session_id") or "")
+    if owner_sid and owner_sid != caller and not takeover:
+        raise ValueError(
+            "挂起项 %s 归属会话 %s，当前会话 %s；跨会话关闭被拒绝，"
+            "确认接管请显式加 --takeover（API 传 takeover=True）"
+            % (pid, owner_sid, caller or "（无会话）"))
+    rec = {"ev": ev, "id": pid, "ts": _now(), "session_id": caller}
+    if takeover:
+        rec["takeover"] = True
     if ev == "resolve":
         rec["ref"] = _clean(ref, 80, "ref（无引用请改用 drop --reason）")
     else:
@@ -254,15 +293,19 @@ def _close(pid: str, ev: str, ref: str = "", reason: str = "") -> dict:
     item["status"] = "resolved" if ev == "resolve" else "dropped"
     item["ref"] = rec.get("ref", "")
     item["reason"] = rec.get("reason", "")
+    item["closed_by"] = caller
+    item["takeover"] = bool(takeover)
     return item
 
 
-def resolve_item(pid: str, ref: str = "") -> dict:
-    return _close(pid, "resolve", ref=ref)
+def resolve_item(pid: str, ref: str = "", session_id: str = None,
+                 takeover: bool = False) -> dict:
+    return _close(pid, "resolve", ref=ref, session_id=session_id, takeover=takeover)
 
 
-def drop_item(pid: str, reason: str) -> dict:
-    return _close(pid, "drop", reason=reason)
+def drop_item(pid: str, reason: str, session_id: str = None,
+              takeover: bool = False) -> dict:
+    return _close(pid, "drop", reason=reason, session_id=session_id, takeover=takeover)
 
 
 PENDING_STALE_DAYS = 7
@@ -289,12 +332,14 @@ def summary(limit: int = 3, max_chars: int = 220) -> str:
     full_body = "；".join(full_label(i) for i in items)
     if len(prefix + full_body + tail) <= max_chars:
         return prefix + full_body + tail
+    target_max = max(1, C.limit("pending_max_target"))
+
     def compact_label(item):
         label = "%s[%s]" % (item["id"], item["kind"])
         if item.get("target"):
             target = item["target"]
-            if len(target) > 24:
-                target = target[:23] + "…"
+            if len(target) > target_max:
+                target = target[:target_max - 1] + "…"
             label += "→" + target
         return label
 
@@ -342,6 +387,12 @@ def build_parser() -> argparse.ArgumentParser:
     a.add_argument("--text", default="")
     a.add_argument("--text-file", default="")
     a.add_argument("--target", default="")
+    a.add_argument("--session", default=None,
+                   help="登记会话（默认 AGENT_GOVERNANCE_SESSION_ID）")
+    a.add_argument("--owner", default=None,
+                   help="归属标识（默认 AGENT_GOVERNANCE_OWNER 或会话）")
+    a.add_argument("--batch", default=None,
+                   help="批次标识（默认 AGENT_GOVERNANCE_BATCH）")
 
     l = sub.add_parser("list", allow_abbrev=False)
     l.add_argument("--json", action="store_true")
@@ -350,10 +401,18 @@ def build_parser() -> argparse.ArgumentParser:
     r = sub.add_parser("resolve", allow_abbrev=False)
     r.add_argument("id")
     r.add_argument("--ref", default="")
+    r.add_argument("--session", default=None,
+                   help="当前会话（默认 AGENT_GOVERNANCE_SESSION_ID）")
+    r.add_argument("--takeover", action="store_true",
+                   help="确认接管并关闭其他会话登记的挂起项")
 
     d = sub.add_parser("drop", allow_abbrev=False)
     d.add_argument("id")
     d.add_argument("--reason", required=True)
+    d.add_argument("--session", default=None,
+                   help="当前会话（默认 AGENT_GOVERNANCE_SESSION_ID）")
+    d.add_argument("--takeover", action="store_true",
+                   help="确认接管并放弃其他会话登记的挂起项")
     return p
 
 
@@ -367,7 +426,8 @@ def main(argv=None) -> int:
                     text = fh.read()
             if not (text or "").strip():
                 raise ValueError("add 需要非空 --text 或 --text-file")
-            item = add_item(args.kind, text, args.target)
+            item = add_item(args.kind, text, args.target, session_id=args.session,
+                            owner=args.owner, batch=args.batch)
             print("%s 已登记（%s）" % (item["id"], item["kind"]))
             return 0
         if args.cmd == "list":
@@ -392,10 +452,12 @@ def main(argv=None) -> int:
                 print("%s [%s] %s%s" % (item["id"], item["kind"], item["text"], tail))
             return 0
         if args.cmd == "resolve":
-            item = resolve_item(args.id, args.ref)
+            item = resolve_item(args.id, args.ref, session_id=args.session,
+                                takeover=args.takeover)
             print("%s 已关闭（ref=%s）" % (item["id"], item.get("ref") or "-"))
             return 0
-        item = drop_item(args.id, args.reason)
+        item = drop_item(args.id, args.reason, session_id=args.session,
+                         takeover=args.takeover)
         print("%s 已放弃（%s）" % (item["id"], item.get("reason") or "-"))
         return 0
     except (OSError, ValueError) as exc:

@@ -758,6 +758,8 @@ def _():
         "mode_max_slots": 100, "audit_max_bytes": 2 * 1024 * 1024,
         "max_code": 12000, "sql_max": 4000, "sql_limit_max": 1000,
         "sql_default_limit": 100, "approval_result_max": 40,
+        "cmd_digest_max": 120, "error_detail_max": 200, "agents_max_chars": 8000,
+        "hook_timeout_ms": 30000, "knowledge_max_range_span": 1000,
     }
     eq(dict(C.LIMITS), expected, "LIMITS 默认表")
     for name, value in expected.items():
@@ -772,11 +774,18 @@ def _():
             "pending_max_text": 12, "pending_max_target": 6, "mode_max_slots": 3,
             "audit_max_bytes": 1024, "max_code": 20, "sql_max": 10,
             "sql_limit_max": 2, "sql_default_limit": 1, "approval_result_max": 4,
+            "cmd_digest_max": 8, "error_detail_max": 12, "agents_max_chars": 40,
+            "hook_timeout_ms": 500, "knowledge_max_range_span": 25,
         }
         cfg_path.write_text(json.dumps({"limits": overrides}), encoding="utf-8")
         for name, value in overrides.items():
             eq(C.limit(name), value, "覆盖生效 " + name)
         eq(len(C.redact_cmd("abcdefghij")), 5, "redact_cmd 使用覆盖上限")
+        import py_analysis
+        if py_analysis._sql_readonly("SELECT " + "1" * 10):
+            raise AssertionError("sql_max 覆盖后超长 SQL 应拒绝")
+        if not py_analysis._sql_readonly("SELECT 1"):
+            raise AssertionError("sql_max 覆盖内只读 SQL 应接受")
         try:
             pending.add_item("todo", "x" * 13)
             raise AssertionError("覆盖后超长 text 应拒绝")
@@ -819,6 +828,7 @@ def _():
             {"tool_name": "Bash", "session_id": "s", "approval": "abcdef"},
             "PermissionRequest")
         eq(row["runtime"].get("approval_result"), "abcd", "approval_result 按覆盖上限截断")
+        eq(row["runtime"].get("approval_len"), 6, "approval_len 记录全量长度")
 
         cfg_path.write_text(json.dumps({"limits": {
             "cmd_audit_max": 0, "reason_audit_max": -1, "reason_hint_max": "500",
@@ -849,14 +859,16 @@ def _():
         if parent is not None:
             payload["parent_session_id"] = parent
         old = sys.stdin
+        out = io.StringIO()
         try:
             sys.stdin = io.StringIO(json.dumps(payload))
-            with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.redirect_stdout(out):
                 mode.cmd_set(argparse.Namespace(
                     msg=None, stdin_json=True, allow_download=False,
                     revoke_download=False))
         finally:
             sys.stdin = old
+        return json.loads(out.getvalue().strip())["hookSpecificOutput"]["additionalContext"]
 
     def decision(session):
         ev = {"tool": "write_file", "tool_input": {"path": "x.txt"},
@@ -876,23 +888,75 @@ def _():
     eq(decision("sess-b")[0], C.ALLOW, "A 重判不影响 B")
     eq(decision("sess-a")[1], "R-PLAN-WRITE", "A 规则")
     # 委托槽（子代理）不按任务文本末词授权，实时跟随父槽（D-065）
-    prompt("改一下文件 do", "sess-p")
+    ctx_parent_build = prompt("改一下文件 do", "sess-p")
     eq(decision("sess-p")[0], C.ALLOW, "父会话 do 授权 build")
-    prompt("评审任务 do", "sess-c", parent="sess-p")
+    ctx_delegated_build = prompt("评审任务 do", "sess-c", parent="sess-p")
     eq(decision("sess-c")[0], C.ALLOW, "子会话继承父 build")
     eq(C.load_mode("sess-c").get("origin"), "delegated", "子槽标 delegated")
-    prompt("普通子任务", "sess-c2", parent="sess-a")
+    ctx_delegated_plan = prompt("普通子任务", "sess-c2", parent="sess-a")
     eq(decision("sess-c2")[0], C.DENY, "plan 父不因末词 do 授权子")
     eq(decision("sess-c2")[1], "R-PLAN-WRITE", "子会话仍按 plan 判")
     eq(C.load_mode("sess-c2").get("mode"), "plan", "子槽不写 build")
     prompt("评审任务 do", "sess-c3", parent="sess-c2")
     eq(decision("sess-c3")[0], C.DENY, "孙会话链式继承仍 plan")
-    prompt("现在别做了", "sess-p")
+    ctx_parent_plan = prompt("现在别做了", "sess-p")
     eq(decision("sess-c")[0], C.DENY, "父 plan 后子实时降级")
-    prompt("继续做 do", "sess-p")
+    ctx_parent_rebuild = prompt("继续做 do", "sess-p")
     eq(decision("sess-c")[0], C.ALLOW, "父恢复 build 后子随之恢复")
     prompt("评审任务", "sess-orphan", parent="sess-none")
     eq(decision("sess-orphan")[0], C.DENY, "父槽缺失 fail-closed plan")
+    # 授权范围提醒只在 build 注入一次；委托继承 build 带一次，plan 不带，再来 do 不堆叠
+    rem = "本轮授权仅覆盖刚确认的动作/目标/停止条件；追加或改变范围需再确认。"
+    eq(rem, mode.SCOPE_REMINDER_BUILD, "授权范围提醒文案")
+    for label, ctx in (("build", ctx_parent_build),
+                       ("委托继承 build", ctx_delegated_build),
+                       ("build 后再来 do", ctx_parent_rebuild)):
+        if rem not in ctx or ctx.count(rem) != 1:
+            raise AssertionError("%s 上下文应只注入一次授权范围提醒：%s" % (label, ctx))
+    for label, ctx in (("plan", ctx_parent_plan),
+                       ("委托继承 plan", ctx_delegated_plan),
+                       ("plan 渲染", mode.render_context("plan")),
+                       ("纯问答 plan 渲染", mode.render_context("plan", change=False, web=False))):
+        if rem in ctx:
+            raise AssertionError("%s 上下文不应出现授权范围提醒：%s" % (label, ctx))
+    # prompt 事件记录触发摘要/首轮摘要字段；mode hook 计时成对且带耗时
+    import feedback as FB
+    events = FB.load_events()
+    mode_hooks = [e for e in events
+                  if e.get("kind") == "hook" and e.get("hook") == "mode"]
+    starts = [e for e in mode_hooks if e.get("hook_phase") == "start"]
+    finishes = [e for e in mode_hooks if e.get("hook_phase") == "finish"]
+    if not starts or len(starts) != len(finishes):
+        raise AssertionError("mode hook 开始/完成应成对：%r" % mode_hooks[-4:])
+    if any(not isinstance(e.get("hook_elapsed_ms"), int) for e in finishes):
+        raise AssertionError("mode hook 完成事件缺耗时：%r" % finishes[-1])
+    prompts = [e for e in events if e.get("kind") == "prompt"
+               and e.get("session") == C.sha12("sess-p")]
+    if not prompts:
+        raise AssertionError("mode prompt 事件缺 sess-p 记录")
+    for e in prompts:
+        if not all(k in e for k in ("triggers_injected", "triggers_len", "brief_len")):
+            raise AssertionError("mode prompt 事件缺触发/摘要字段：%r" % e)
+        if not isinstance(e.get("triggers_injected"), bool) \
+                or not isinstance(e.get("triggers_len"), int) \
+                or not isinstance(e.get("brief_len"), int):
+            raise AssertionError("mode prompt 触发/摘要字段类型异常：%r" % e)
+        if e.get("triggers_injected") != bool(e.get("triggers_len")):
+            raise AssertionError("triggers_injected 应与 triggers_len 一致：%r" % e)
+    last_p = prompts[-1]
+    expect_triggers = mode._trigger_summary()
+    if (last_p.get("triggers_len") != len(expect_triggers)
+            or last_p.get("triggers_injected") != bool(expect_triggers)):
+        raise AssertionError("build 提示词触发摘要长度/注入标记异常：%r" % last_p)
+    if last_p.get("brief_len") != 0:
+        raise AssertionError("非首轮 brief_len 应为 0：%r" % last_p)
+    expect_brief = mode._brief_summary()
+    if prompts[0].get("brief_len") != len(expect_brief):
+        raise AssertionError("首轮 brief_len 应等于摘要长度：%r" % prompts[0])
+    plan_prompts = [e for e in prompts if e.get("mode") == "plan"]
+    if not any(e.get("triggers_injected") is False and e.get("triggers_len") == 0
+               for e in plan_prompts):
+        raise AssertionError("纯问答 plan 后续轮不应注入触发摘要：%r" % plan_prompts[-1])
     C.clear_modes()
 
 
@@ -2459,6 +2523,134 @@ def _():
                 if "加锁失败" not in msg or "重试无效" not in msg or "errno=9" not in msg:
                     raise AssertionError("非竞争加锁失败诊断异常：%s" % msg)
 
+    # T-032 A：会话/归属/批次归属、跨会话关闭保护与旧记录兼容
+    def run_pending(argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = pending.main(argv)
+        return code, out.getvalue(), err.getvalue()
+
+    with patch.dict(os.environ, {"AGENT_GOVERNANCE_SESSION_ID": "",
+                                 "AGENT_GOVERNANCE_OWNER": "",
+                                 "AGENT_GOVERNANCE_BATCH": ""}):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(
+                C, "state_dir", return_value=Path(tmp)):
+            ledger = Path(tmp) / pending.PENDING_NAME
+            legacy = {"ev": "add", "id": "P-001", "kind": "todo",
+                      "text": "旧记录无归属字段", "target": "",
+                      "ts": "2026-12-25T00:00:00"}
+            ledger.write_text(json.dumps(legacy, ensure_ascii=False) + "\n",
+                              encoding="utf-8")
+            old = pending.open_items()[0]
+            eq((old["session_id"], old["owner"], old["batch"]), ("", "", ""),
+               "旧记录缺归属字段兼容为空")
+            pending.resolve_item("P-001", "T-001", session_id="sess-other")
+            eq(pending.open_items(), [], "旧记录允许任意会话兼容关闭")
+
+            a = pending.add_item("todo", "会话 A 的项", session_id="sess-a",
+                                 owner="owner-a", batch="batch-1")
+            eq((a["session_id"], a["owner"], a["batch"]),
+               ("sess-a", "owner-a", "batch-1"), "新记录归属字段")
+            rec = json.loads(ledger.read_text(encoding="utf-8").splitlines()[-1])
+            eq((rec.get("session_id"), rec.get("owner"), rec.get("batch")),
+               ("sess-a", "owner-a", "batch-1"), "归属字段落盘")
+            closed = pending.resolve_item(a["id"], "T-002", session_id="sess-a")
+            eq((closed["status"], closed["closed_by"], closed["takeover"]),
+               ("resolved", "sess-a", False), "同会话正常关闭")
+
+            b = pending.add_item("todo", "会话 A 第二项", session_id="sess-a")
+            eq(b["owner"], "sess-a", "owner 缺省回填 session_id")
+            for call, label in (
+                    (lambda: pending.resolve_item(b["id"], "T-003", session_id="sess-b"),
+                     "resolve 跨会话"),
+                    (lambda: pending.drop_item(b["id"], "跨会话丢弃", session_id="sess-b"),
+                     "drop 跨会话"),
+                    (lambda: pending.resolve_item(b["id"], "T-003", session_id=""),
+                     "无会话关闭")):
+                try:
+                    call()
+                    raise AssertionError("%s 应被拒绝" % label)
+                except ValueError as exc:
+                    if "跨会话" not in str(exc) or "--takeover" not in str(exc):
+                        raise AssertionError("%s 拒绝提示缺接管指引：%s" % (label, exc))
+            eq([i["id"] for i in pending.open_items()], [b["id"]],
+               "跨会话拒绝后项仍打开")
+            taken = pending.resolve_item(b["id"], "T-004", session_id="sess-b",
+                                         takeover=True)
+            eq((taken["status"], taken["takeover"]), ("resolved", True),
+               "显式 takeover 接管关闭")
+            eq(pending.open_items(), [], "接管后关闭")
+
+            tf = Path(tmp) / "pending-text.txt"
+            tf.write_text("来自文本文件\n  的挂起项\n", encoding="utf-8")
+            code, out, err = run_pending([
+                "add", "--kind", "todo", "--text-file", str(tf),
+                "--session", "sess-cli", "--owner", "owner-cli", "--batch", "b-cli"])
+            eq(code, 0, "add --text-file 退出码：%s" % err)
+            c = [i for i in pending.open_items() if i.get("session_id") == "sess-cli"][0]
+            eq(c["text"], "来自文本文件 的挂起项", "add --text-file 读取正文")
+            eq((c["owner"], c["batch"]), ("owner-cli", "b-cli"), "add 归属/批次参数")
+            code, out, err = run_pending(["resolve", c["id"], "--session", "sess-other"])
+            eq(code, 1, "CLI 跨会话 resolve 应拒绝")
+            if "跨会话" not in err or "--takeover" not in err:
+                raise AssertionError("CLI 跨会话拒绝提示异常：%s" % err)
+            eq(len(pending.open_items()), 1, "CLI 拒绝后未关闭")
+            code, out, err = run_pending(["resolve", c["id"], "--ref", "T-005",
+                                          "--session", "sess-other", "--takeover"])
+            eq(code, 0, "CLI --takeover 接管关闭：%s" % err)
+            eq(pending.open_items(), [], "CLI 接管后关闭")
+
+            d = pending.add_item("todo", "缺 ref 测试", session_id="sess-cli")
+            code, out, err = run_pending(["resolve", d["id"], "--session", "sess-cli"])
+            eq(code, 1, "缺 --ref 的 resolve 应拒绝")
+            if "不能为空" not in err:
+                raise AssertionError("缺 --ref 提示异常：%s" % err)
+            eq([i["id"] for i in pending.open_items()], [d["id"]], "缺 --ref 未关闭")
+            code, out, err = run_pending(["drop", d["id"], "--reason", "跨会话",
+                                          "--session", "sess-other"])
+            eq(code, 1, "CLI 跨会话 drop 应拒绝")
+            code, out, err = run_pending(["drop", d["id"], "--reason", "接管丢弃",
+                                          "--session", "sess-other", "--takeover"])
+            eq(code, 0, "CLI drop --takeover：%s" % err)
+            eq(pending.open_items(), [], "CLI drop 接管后关闭")
+
+            with patch.dict(os.environ, {"AGENT_GOVERNANCE_SESSION_ID": "sess-env",
+                                         "AGENT_GOVERNANCE_OWNER": "owner-env",
+                                         "AGENT_GOVERNANCE_BATCH": "b-env"}):
+                e = pending.add_item("todo", "环境变量归属")
+            eq((e["session_id"], e["owner"], e["batch"]),
+               ("sess-env", "owner-env", "b-env"), "环境变量归属回退")
+            try:
+                pending.resolve_item(e["id"], "T-009", session_id="sess-a")
+                raise AssertionError("环境归属项跨会话应拒绝")
+            except ValueError as exc:
+                if "跨会话" not in str(exc):
+                    raise AssertionError("环境归属跨会话提示异常：%s" % exc)
+            pending.drop_item(e["id"], "清理", session_id="sess-env")
+
+    # T-048 尾部：摘要压缩 target 不再固定 23 字，改按 pending_max_target
+    with tempfile.TemporaryDirectory() as tmp, patch.object(
+            C, "state_dir", return_value=Path(tmp)):
+        long_target = "T-" + "x" * 44
+        pending.add_item("todo", "较长说明" * 60, target=long_target,
+                         session_id="sess-t")
+        sm = pending.summary(limit=1, max_chars=220)
+        if long_target not in sm or len(sm) > 220:
+            raise AssertionError("长 target 压缩展示不应固定截到 23 字：%s" % sm)
+        if "…" in sm:
+            raise AssertionError("长 target 未超上限不应截断：%s" % sm)
+        (Path(tmp) / pending.PENDING_NAME).unlink()
+        raw = {"ev": "add", "id": "P-001", "kind": "todo",
+               "text": "较长说明" * 60, "target": "Z" * 30,
+               "ts": "2026-12-25T00:00:00"}
+        (Path(tmp) / pending.PENDING_NAME).write_text(
+            json.dumps(raw, ensure_ascii=False) + "\n", encoding="utf-8")
+        (Path(tmp) / C.CONFIG_NAME).write_text(
+            json.dumps({"limits": {"pending_max_target": 10}}), encoding="utf-8")
+        sm2 = pending.summary(limit=1, max_chars=220)
+        if ("Z" * 9 + "…") not in sm2 or ("Z" * 26) in sm2:
+            raise AssertionError("target 压缩上限应取 pending_max_target=10：%s" % sm2)
+
 
 @case("72 引号/转义词法：转义 $ 与引号内字面量、活跃语法边界")
 def _():
@@ -2578,6 +2770,9 @@ def _():
     eq(rec2.get("decision"), "deny", "plan 下非只读 ai_doc 拒绝")
     eq(rec2.get("rules"), C.rules_rev(), "deny 也带指纹")
     eq(rec2.get("cmd_len"), len(secret_cmd), "deny 的 cmd_len")
+    if (not isinstance(rec2.get("reason_len"), int)
+            or rec2.get("reason_len") < len(rec2.get("reason") or "")):
+        raise AssertionError("audit reason_len 应记录全量长度：%r" % rec2)
     if "SECRET123" in json.dumps(rec2, ensure_ascii=False):
         raise AssertionError("审计 reason/cmd 未脱敏：%s" % rec2)
 
@@ -2830,6 +3025,53 @@ def _():
     if len(data.get("denies", {}).get("records", [])) != 3:
         raise AssertionError("doctor --json 拒绝记录应为 3：%s" % proc5.stdout)
     rotated.unlink()
+
+    # 97.5 审计归档/滚动摘要、全窗口读取与只读误拒候选（T-042/T-043）
+    with tempfile.TemporaryDirectory() as directory:
+        sd = Path(directory)
+        (sd / C.CONFIG_NAME).write_text(json.dumps({"limits": {"audit_max_bytes": 100}}),
+                                        encoding="utf-8")
+        with patch.object(C, "state_dir", lambda create=True: sd):
+            for i in range(3):
+                C.audit({"tool": "Bash", "mode": "plan", "decision": "deny",
+                         "rule": "R-PLAN-SHELL", "reason": "r" * 120, "host": True,
+                         "session": "s", "rules": "revA", "ts": "2026-12-26T1%d:00:00" % i,
+                         "runtime": {"version": 1, "phase": "policy", "call": "c-%d" % i}})
+            archives = sorted(p.name for p in sd.glob("audit-*.jsonl"))
+            if not archives or not (sd / "audit.1.jsonl").is_file():
+                raise AssertionError("审计轮转应生成 archives 与 audit.1：%s" % sorted(
+                    p.name for p in sd.iterdir()))
+            rollup = C.audit_rollup(sd)
+            if not rollup.get("by_day") or not rollup.get("by_day_rules"):
+                raise AssertionError("审计滚动摘要缺按天/规则指纹：%r" % rollup)
+            inv = json.dumps(rollup.get("by_day_rules"), ensure_ascii=False)
+            if "revA" not in inv:
+                raise AssertionError("滚动摘要缺规则指纹：%s" % inv)
+            full = doctor.stats_data(sd)
+            eq(full.get("total"), 3, "审计全窗口（含归档）应读 3 条")
+            import feedback as FB
+            snap = FB.audit_snapshot()
+            if len(snap.get("calls") or set()) != 3:
+                raise AssertionError("feedback audit_snapshot 应读全窗口：%r" % snap)
+            eq(snap.get("has_audit"), True, "audit_snapshot 有审计")
+        # 归档清理不丢滚动摘要计数
+        (sd / C.CONFIG_NAME).write_text(json.dumps({"feedback_retention_days": 30}),
+                                        encoding="utf-8")
+        for f in sd.glob("audit-*.jsonl"):
+            os.utime(f, (time.time() - 40 * 86400, time.time() - 40 * 86400))
+            break
+        C._audit_prune_archives(sd, {"feedback_retention_days": 30})
+        if C.audit_rollup(sd).get("by_day_rules") != rollup.get("by_day_rules"):
+            raise AssertionError("归档清理后滚动摘要不应丢失")
+
+    if not doctor._readonly_lead("for f in a b; do head -n 1 \"$f\"; done"):
+        raise AssertionError("控制流只读命令应标为误拒候选")
+    if not doctor._readonly_lead("cat <<'EOF'\nhello\nEOF"):
+        raise AssertionError("只读 heredoc 应标为误拒候选")
+    if doctor._readonly_lead("for f in *.txt; do touch \"$f\"; done"):
+        raise AssertionError("控制流含写不应标为误拒候选")
+    if doctor._readonly_lead("cat <<'EOF' > out.txt\nhello\nEOF"):
+        raise AssertionError("heredoc 写重定向不应标为误拒候选")
 
 
 @case("78 触发摘要统一预算渲染：多库长 hint 不静默丢弃，矩阵边界不丢库")
@@ -3479,6 +3721,19 @@ def _():
             notes = doctor.host_coverage(other)
             if len(notes) != 1 or "WorkBuddy" not in notes[0] or "用户级 settings.json" not in notes[0]:
                 raise AssertionError("WorkBuddy 用户级 settings 命中异常：%r" % notes)
+            # 事件覆盖矩阵：Trae 模板缺 SubagentStart/PostToolUse；缺失项明确列出
+            rows = {r["host"]: r for r in doctor.host_event_matrix(root)}
+            eq(set(rows), {"trae", "codex", "workbuddy", "pi"}, "事件覆盖矩阵四宿主")
+            for miss in ("SubagentStart", "PostToolUse"):
+                if miss not in rows["trae"].get("missing", []):
+                    raise AssertionError("Trae 事件矩阵应标缺 %s：%r" % (miss, rows["trae"]))
+            if "PreToolUse" not in rows["workbuddy"].get("events", []):
+                raise AssertionError("WorkBuddy 事件覆盖未读到 PreToolUse：%r" % rows["workbuddy"])
+            trust_row, load_row = doctor.trust_and_loading(root, root / "no-state")
+            eq(len(trust_row), 4, "信任状态四宿主")
+            eq(len(load_row), 4, "扩展加载四宿主")
+            if not all("未知" in x["status"] or "未配置" in x["status"] for x in trust_row):
+                raise AssertionError("无法探测的信任状态应写未知：%r" % trust_row)
 
     event = {"session_id": "host-session", "turn_id": "turn", "tool_use_id": "call",
              "hook_event_name": "PreToolUse", "tool_name": "Bash"}
@@ -3518,7 +3773,19 @@ def _():
            "workbuddy", "observe adapter")
         with patch.dict(os.environ, {"AGENT_GOVERNANCE_HOST": "1", "AGENT_GOVERNANCE_ADAPTER": "trae"}):
             eq(C.host_adapter(), "trae", "Trae adapter")
-            eq(C.event_metadata(wb_event, "policy")["adapter"], "trae", "trae 元数据")
+            trae_meta = C.event_metadata(wb_event, "policy")
+            eq(trae_meta["adapter"], "trae", "trae 元数据")
+            if not trae_meta.get("call"):
+                raise AssertionError("Trae 有 session_id+tool_use_id 应关联 call：%r" % trae_meta)
+            eq(trae_meta.get("tool_use_id"), "call-1", "Trae tool_use_id 记录")
+            # 字段缺失不误报：无 tool_use_id 时 call 为空且不异常
+            missing_meta = C.event_metadata({"session_id": "s-only"}, "policy")
+            eq(missing_meta.get("call"), None, "缺 tool_use_id 不关联")
+            full_meta = C.event_metadata({**wb_event, "agent_id": "a-1", "agent_type": "subagent",
+                                          "hook_event_name": "PreToolUse"}, "policy")
+            eq(full_meta.get("agent_id"), "a-1", "记录 agent_id")
+            eq(full_meta.get("agent_type"), "subagent", "记录 agent_type")
+            eq(full_meta.get("hook_event"), "PreToolUse", "记录 hook_event")
         with patch.dict(os.environ, {"AGENT_GOVERNANCE_HOST": "1", "AGENT_GOVERNANCE_ADAPTER": "pi"}):
             eq(C.host_adapter(), "pi", "pi adapter")
             pi_meta = C.event_metadata(wb_event, "policy")
@@ -3669,8 +3936,8 @@ def _():
             raise AssertionError("feedback 缺 policy 事件：%r" % fb_lines[-3:])
         pol = [r for r in fb_lines
                if r.get("kind") == "policy" and r.get("tool") == "Write"][-1]
-        for key in ("reason", "hint", "tool_kind"):
-            if not pol.get(key):
+        for key in ("reason", "hint", "tool_kind", "reason_len", "hint_len"):
+            if key not in pol:
                 raise AssertionError("feedback policy 缺字段 %s：%r" % (key, pol))
         if pol.get("tool_kind") != "write":
             raise AssertionError("feedback policy tool_kind 异常：%r" % pol.get("tool_kind"))
@@ -3697,7 +3964,8 @@ def _():
         with contextlib.redirect_stdout(rep_out):
             rc = FB.cmd_report(argparse.Namespace(since=""))
         rep_text = rep_out.getvalue()
-        if rc != 0 or "使用反馈数据底稿" not in rep_text or "事件数" not in rep_text:
+        if (rc != 0 or "使用反馈数据底稿" not in rep_text or "事件数" not in rep_text
+                or "审计底稿" not in rep_text or "数据源" not in rep_text):
             raise AssertionError("feedback report 输出异常：%r" % rep_text)
         import cmd_policy as CP
         if not CP.analyze("py -3 .agov/hook/feedback.py report --since 2026-12-25")["all_read"]:
@@ -3706,6 +3974,17 @@ def _():
         cfg_ok = {**C.DEFAULT_CONFIG, "feedback_enabled": True}
         with patch.object(C, "load_config", side_effect=AssertionError("不应二次读配置")):
             C.feedback_write("prompt", cfg=cfg_ok, mode="plan")
+        C.feedback_write("prompt", cfg=cfg_ok, mode="plan",
+                         triggers_injected=True, triggers_len=42)
+        pt = FB.aggregate(FB.load_events()).get("prompt_triggers") or {}
+        if pt.get("injected", 0) < 1 or pt.get("len_total", 0) < 42 or pt.get("unknown", 0) < 1:
+            raise AssertionError("prompt triggers 注入/长度/未知统计异常：%r" % pt)
+        hook_ev = [e for e in FB.load_events() if e.get("kind") == "hook"]
+        if not hook_ev:
+            raise AssertionError("feedback 缺 hook 开始/完成事件")
+        ht = FB.aggregate(FB.load_events()).get("hook_timing") or {}
+        if ht.get("starts", 0) < 1 or ht.get("finishes", 0) < 1 or not ht.get("timeout_ms"):
+            raise AssertionError("hook 耗时统计异常：%r" % ht)
         # diagnose 窗口边界：窗口内缺失才 lost，窗口外/无 audit 记 expired
         snap = {"has_audit": True, "start": "2026-12-25T02:00:00",
                 "calls": {"c-known"}, "host_times": []}
@@ -3717,6 +3996,8 @@ def _():
         d1 = FB.diagnose(diag_events, audit=snap)
         eq(d1["lost"], 1, "窗口内缺失才计 lost")
         eq(d1["expired"], 1, "窗口外计 expired")
+        if not d1.get("expired_by_day") or not d1.get("expired_by_rules") or not d1.get("expired_reasons"):
+            raise AssertionError("过期未核对缺按天/规则指纹/原因摘要：%r" % d1)
         d2 = FB.diagnose(diag_events, audit={"has_audit": False, "start": "",
                                              "calls": set(), "host_times": []})
         eq(d2["lost"], 0, "无 audit 不判 lost")
@@ -3800,6 +4081,13 @@ def _():
         den_json = json.loads(den_out.getvalue())
         if not den_json.get("denies") or not den_json.get("by_rule"):
             raise AssertionError("feedback denies 聚合异常：%r" % den_json)
+        grp = den_json.get("group") or {}
+        for key in ("by_rule", "by_fingerprint", "by_tool", "by_reason",
+                    "by_cmd_shape", "by_cmd_full"):
+            if key not in grp:
+                raise AssertionError("feedback denies --group 缺 %s：%r" % (key, den_json))
+        if "missing_fields" not in grp or "field_gaps" not in den_json:
+            raise AssertionError("feedback denies 未标注字段缺口：%r" % den_json)
         status_out = io.StringIO()
         with contextlib.redirect_stdout(status_out):
             rc_status = FB.cmd_status(argparse.Namespace())
@@ -3819,15 +4107,23 @@ def _():
             out_lim = proc_lim.stdout or ""
             if "限制" not in out_lim or "cmd_audit_max=7（配置覆盖）" not in out_lim:
                 raise AssertionError("doctor 主输出缺限制行/覆盖标注：%s" % out_lim)
+            if "项目信任" not in out_lim or "扩展加载" not in out_lim or "事件覆盖" not in out_lim:
+                raise AssertionError("doctor 主输出缺信任/加载/事件覆盖：%s" % out_lim)
+            if "状态说明" not in out_lim or ".git/agent-governance" not in out_lim:
+                raise AssertionError("doctor 主输出缺状态目录纠偏说明：%s" % out_lim)
             if "pending_max_text=2000（配置覆盖）" in out_lim:
                 raise AssertionError("非法 limits 不应标为配置覆盖：%s" % out_lim)
             proc_diag = subprocess.run(
                 [sys.executable, str(HERE / "doctor.py"), "--diagnostic"],
                 capture_output=True, text=True, encoding="utf-8", errors="replace", env=env_lim)
-            diag_lim = json.loads(proc_diag.stdout or "{}").get("limits") or {}
+            diag_obj = json.loads(proc_diag.stdout or "{}")
+            diag_lim = diag_obj.get("limits") or {}
             eq(diag_lim.get("cmd_audit_max"), 7, "diagnostic limits 覆盖值")
             eq(diag_lim.get("pending_max_text"), 2000, "diagnostic limits 非法回退")
             eq(len(diag_lim), len(C.LIMITS), "diagnostic limits 覆盖全部键")
+            for key in ("event_coverage", "project_trust", "extension_loading", "rollup"):
+                if key not in diag_obj:
+                    raise AssertionError("diagnostic 缺 %s：%r" % (key, diag_obj))
         finally:
             if old_cfg is None:
                 if cfg_path.exists():

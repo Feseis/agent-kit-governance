@@ -694,6 +694,14 @@ def decide(event: dict, mode: str = None, config: dict = None) -> tuple:
 
 
 def main() -> int:
+    C.hook_begin("gate")
+    try:
+        return _run()
+    finally:
+        C.hook_end("gate")
+
+
+def _run() -> int:
     C.state_dir()                          # 状态目录不可写时直接 fail-closed（退出码 2）
     p = argparse.ArgumentParser(description="pre-tool-use gate")
     p.add_argument("--explain", action="store_true",
@@ -704,6 +712,7 @@ def main() -> int:
     args = p.parse_args()
 
     event = C.read_event()
+    C.hook_bind("gate", event)
     event["_tool"] = C.tool_name(event)
     config = C.load_config()
     sid = event.get("session_id") or ""
@@ -747,17 +756,19 @@ def safe_main() -> int:
     except SystemExit:
         raise
     except BaseException as exc:
+        detail = C.redact_text(str(exc))[:C.limit("error_detail_max")]
         try:
             C.audit({
                 "tool": "", "mode": "", "decision": "error",
-                "rule": "R-GATE-CRASH", "reason": str(exc)[:200],
+                "rule": "R-GATE-CRASH", "reason": detail,
+                "reason_len": len(str(exc)),
                 "host": os.environ.get("AGENT_GOVERNANCE_HOST") == "1",
             })
         except BaseException:
             pass
         try:
             C.feedback_write("error", kind="gate_crash", adapter=C.host_adapter(),
-                             detail=C.redact_text(str(exc))[:200])
+                             detail=detail, detail_len=len(str(exc)))
         except BaseException:
             pass
         print("[agent-hook] R-GATE-CRASH: %s" % exc, file=sys.stderr)

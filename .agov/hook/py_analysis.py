@@ -88,7 +88,7 @@ RO_STMT_NODES = (ast.Expr, ast.Assign, ast.AugAssign, ast.For, ast.While,
                  ast.If, ast.With, ast.Import, ast.ImportFrom, ast.Pass,
                  ast.Break, ast.Continue, ast.Assert)
 
-SQL_MAX = 4000
+SQL_MAX = C.limit("sql_max")
 SQL_START_RE = re.compile(r"^\s*(select|with|values)\b", re.IGNORECASE)
 SQL_FORBIDDEN_RE = re.compile(
     r"(?i)\b(insert|update|delete|drop|create|alter|attach|detach|pragma|"
@@ -111,7 +111,8 @@ SQL_PRAGMA_STMT_RE = re.compile(r"(?is)^\s*pragma\s+([a-z_][a-z0-9_]*)\s*(?:\([^
 def _sql_readonly(text) -> bool:
     """SQL 字符串是否为单条只读查询（与 sqlite_ro.py 约束同口径的保守静态判定）。"""
     s = str(text or "").strip()
-    if not s or len(s) > SQL_MAX:
+    sql_max = C.limit("sql_max")
+    if not s or len(s) > sql_max:
         return False
     for line in s.splitlines():
         if line.strip().startswith("."):
@@ -461,8 +462,14 @@ class _ReadOnlyVisitor(ast.NodeVisitor):
                 attr = func.attr
                 if attr == "execute":
                     if not node.args or not isinstance(node.args[0], ast.Constant) \
-                            or not isinstance(node.args[0].value, str) \
-                            or not _sql_readonly(node.args[0].value):
+                            or not isinstance(node.args[0].value, str):
+                        raise _Reject("sqlite execute 仅允许字面量只读 SQL")
+                    sql_text = node.args[0].value
+                    max_sql = C.limit("sql_max")
+                    if len(sql_text.strip()) > max_sql:
+                        raise _Reject("SQL 超长（实际 %d 字符，上限 %d 字符）"
+                                      % (len(sql_text.strip()), max_sql))
+                    if not _sql_readonly(sql_text):
                         raise _Reject("sqlite execute 仅允许字面量只读 SQL")
                     if len(node.args) > 2 or (len(node.args) == 2
                                               and not _literal_params(node.args[1])):
@@ -1123,7 +1130,7 @@ def analyze_script(code: str, cwd: str = None) -> dict:
     an._visit_calls(tree)
     if an.unresolved:
         return {"status": "unknown", "targets": [], "unresolved": True,
-                "reason": "；".join(dict.fromkeys(an.reasons))[:200],
+                "reason": "；".join(dict.fromkeys(an.reasons))[:C.limit("error_detail_max")],
                 "parsed": True, "risk_literals": an.risk_literals()}
     if not an.targets:
         return {"status": "safe", "targets": [], "unresolved": False,

@@ -16,23 +16,23 @@
 
 | 文件 | 职责 | 触发时机 |
 |---|---|---|
-| `_common.py` | 事件解析（`script` 仅 shell 类工具读取）、受保护路径判定、状态读写、审计（脱敏 + `cmd_len` + `rules` 规则层指纹） | 被其他脚本 import |
+| `_common.py` | 事件解析（`script` 仅 shell 类工具读取）、受保护路径判定、状态读写、限制单一真源 `LIMITS`、审计（脱敏 + `cmd_len`/`reason_len` + `rules` 规则层指纹 + 按天/规则指纹滚动摘要 + 归档保留窗口对齐 `feedback_retention_days`）、hook 开始/完成/耗时记录（`hook_*` 字段，暴露 30s 超时；缺失兼容）、宿主事件元数据（Trae 等按 `session_id`+`tool_use_id` 关联 `call`，记录 `agent_id`/`agent_type`/`hook_event` 等字段，字段缺失不误报） | 被其他脚本 import |
 | `shell_lex.py` | 引号/转义感知的词法层：分段、`Word` 模板与动态标记（活跃变量/命令替换/通配）、重定向目标；引号内字面量、bare 通配与活跃语法单一真源 | 被 cmd_policy/script_effects/fs_guard import |
 | `mode.py` | 末词判定（去尾空白后末词独立 `do` 或 `/do` → build，其余 plan；`todo`/`undo`/`do。` 不算标记；不做否定/问句/引号/围栏/长文本判断）、写会话槽、首轮 brief 摘要与按需的 `triggers.json` 触发摘要注入（`UserPromptSubmit`：首轮/改动类/检索类/build 注入，纯问答后续轮省略）；全文扫描改动词与路径/文件类型；WorkBuddy 适配：`UserPromptSubmit` 用 `workbuddy:<sid>` 会话槽（无 `turn_id`，不绑轮次），`is_internal_continuation=true` 的内部续跑消息不改写槽、不输出上下文；`classify`/`explain` 只读诊断；触发摘要委托 `trigger_digest.py`；`hint` 为可注入短约束，`note` 仅人读不注入；上下文按消息分层：plan 纯问答只留最小约束（问答确认≠授权+验证档），改动类加结构判定契约，检索类加外搜提醒，build 恒全量；判定头说明宿主默认模式不参与判定并引导用户用「… do」回复；交付可见性提醒（声称界面/编辑器可见须核对入口可达与目标可见） | 用户消息到达时 |
 | `trigger_digest.py` | 触发摘要单一预算渲染器（mode/doctor/check_knowledge 共用）：固定骨架（全部库 id + 精简尾注）后按优先级分配预算，hint 均衡水位分配（完整/截断 `…`/极少预算时显式省略并记录），再填 scope/actions/entry；返回 `text` 与 hint 覆盖元数据 | 被 mode/doctor/check_knowledge import |
-| `pending.py` | 会话挂起账本（状态目录 `pending.jsonl`）：`proposed`（plan 阶段待转正暂存，build 用 `ai_doc.py promote-pending` 转 T-xxx；旧 `todo` 兼容映射）/延后取舍/占位/限制/上游框架缺陷/被阻塞验证；plan 可用 `add`/`list`，`resolve`（须非空 `--ref`）/`drop` 仅 build，build 不新增 `proposed`/`todo`（`R-PENDING-PROPOSED`）；锁诊断区分打开失败（权限/占用，不可重试）与锁竞争超时（可重试）并保留 errno/winerror；摘要预算内优先全文，放不下改全部 `P-xxx[kind]` 短标签不丢编号 | 发现遗留/阻塞项或收尾时 |
+| `pending.py` | 会话挂起账本（状态目录 `pending.jsonl`）：`proposed`（plan 阶段待转正暂存，build 用 `ai_doc.py promote-pending` 转 T-xxx；旧 `todo` 兼容映射）/延后取舍/占位/限制/上游框架缺陷/被阻塞验证；plan 可用 `add`/`list`，`resolve`（须非空 `--ref`）/`drop` 仅 build，build 不新增 `proposed`/`todo`（`R-PENDING-PROPOSED`）；记录带 `session_id`/`owner`/`batch`（`--session`/`--owner`/`--batch`，缺省读 `AGENT_GOVERNANCE_SESSION_ID`/`AGENT_GOVERNANCE_OWNER`/`AGENT_GOVERNANCE_BATCH`，旧记录缺字段按空值兼容）；同会话或旧记录可关闭，跨会话/无会话关闭默认拒绝并提示 `--takeover`；`add --text-file` 从 UTF-8 文件读正文；锁诊断区分打开失败（权限/占用，不可重试）与锁竞争超时（可重试）并保留 errno/winerror；摘要预算内优先全文，放不下改全部 `P-xxx[kind]` 短标签不丢编号，压缩 target 长度取 `pending_max_target`（可配，不固定 23 字） | 发现遗留/阻塞项或收尾时 |
 | `cmd_policy.py` | 命令分析：委托 `shell_lex` 分段/分词/重定向，动词 → 能力（read/write/delete/state/exec/eval/unknown）与写/删目标；`python -c` 交 `py_analysis.readonly_expr` 严格白名单、`awk` 保守只读（合并所有 `-e/--source` 程序后扫描；`-i inplace` 按 write；`-f`/`-l`/未知 `-` 选项拒绝） | 被 gate / fs_guard import |
-| `py_analysis.py` | Python 内联脚本静态分析：`readonly_expr`（AST 严格只读白名单：json/re/math/datetime/pathlib/collections/itertools/string 只读属性与只读方法，open 仅只读模式；拒绝 os/sqlite3/json.dump/写方法/dunder/getattr/动态调用）与 `analyze_script`（提取写/执行目标，解析 `Path.cwd()`/`Path(".")`/`os.getcwd()` 等动态根；unknown 只返回写/执行 sink 及其传递赋值里的 `risk_literals`，供 gate 按实际写目标判定，不再扫全文） | 被 cmd_policy / gate import |
+| `py_analysis.py` | Python 内联脚本静态分析：`readonly_expr`（AST 严格只读白名单：json/re/math/datetime/pathlib/collections/itertools/string 只读属性与只读方法，open 仅只读模式；拒绝 os/sqlite3/json.dump/写方法/dunder/getattr/动态调用）与 `analyze_script`（提取写/执行目标，解析 `Path.cwd()`/`Path(".")`/`os.getcwd()` 等动态根；unknown 只返回写/执行 sink 及其传递赋值里的 `risk_literals`，供 gate 按实际写目标判定，不再扫全文）；代码上限引用 `LIMITS.max_code`、SQL 上限引用 `LIMITS.sql_max`（均可用 `config.json` limits 覆盖），超限报错带实际值与上限 | 被 cmd_policy / gate import |
 | `gate.py` | 总闸：mode + 工具 + 命令能力；build 下 Python 内联脚本先按 AST 实际写目标判受保护路径（仅字符串/注释含受保护字样不算写入，unknown 回退行内扫描） | 每次工具调用前 |
 | `fs_guard.py` | 删除红线：只允许显式点名具体文件（可一次多个，禁目录/通配/递归/受保护） | 被 gate 调用 |
 | `net_guard.py` | 下载与依赖拉取红线 | 被 gate 调用 |
 | `script_effects.py` | 治理脚本效果单一真源（子命令/写面/选项解析/脚本身份） | 被 cmd_policy 调用 |
 | `proc_guard.py` | 长时进程登记与残留检查（running/exited/stale 状态机） | 被 gate 调用 / 收尾时手动 |
 | `selftest.py` | 107 组边界用例回归（含 Codex / pi 宿主适配组） | 安装前、改动后 |
-| `doctor.py` | 安装自检：hook 是否真被调用、规则指纹、实际触发摘要（档位/长度/hint 完整/截断/省略/文本）、挂起项（含陈旧）、宿主覆盖提醒（Trae DeleteFile / Codex apply_patch / WorkBuddy 用户级 `settings.json` / pi `.pi/extensions` 的兜底提示）、审计 `--stats`/`--denies`/`--since`/`--rules`/`--feedback`/`--group`/`--json`（只读，不写状态；读 `audit.1.jsonl`+`audit.jsonl` 两代） | 装完、怀疑没生效、复盘反馈时 |
-| `feedback.py` | 自反馈事件流只读聚合 `summary`（按宿主/会话工具调用次数/四类诊断）、`report`（M-001 反馈数据底稿 Markdown）、`status` 与 `export --out` 导出（默认不含命令摘要） | 复盘反馈、收尾统计 |
-| `host_runtime.py` | Codex 宿主观察事件适配与诊断归并（PermissionRequest/PostToolUse/SubagentStart/SessionStart，只读摘要注入） | Codex 宿主调用时 |
-| `sqlite_ro.py` | 受控只读 sqlite 查询（URI `mode=ro` + `query_only` + authorizer 仅允许读；单条 SQL、拒绝点命令与写函数、行数上限）；plan/build 只读放行 | 需要只读取数时（替代直接 `sqlite3`） |
+| `doctor.py` | 安装自检：hook 是否真被调用、规则指纹、实际触发摘要（档位/长度/hint 完整/截断/省略/文本）、挂起项（含陈旧）、宿主覆盖提醒（Trae DeleteFile / Codex apply_patch / WorkBuddy 用户级 `settings.json` / pi `.pi/extensions` 的兜底提示，并标出 Trae 模板缺 `SubagentStart`/`PostToolUse`）、宿主事件覆盖矩阵、项目信任与扩展加载状态（只读证据；无法探测写未知，不编造）、状态目录说明（默认 `.git/agent-governance`，纠正 `.agov/state` 误判）、审计 `--stats`/`--denies`/`--since`/`--rules`/`--feedback`/`--group`/`--json`（只读，不写状态；读全部轮转归档 `audit-*.jsonl`+`audit.1.jsonl`+`audit.jsonl` 与滚动摘要） | 装完、怀疑没生效、复盘反馈时 |
+| `feedback.py` | 自反馈事件流只读聚合 `summary`（按宿主/会话工具调用次数/四类诊断/按天与规则指纹摘要/prompt triggers 注入与长度/hook 耗时与超时/过期按天与规则指纹）、`report`（合并 audit+feedback 底稿 Markdown，缺失源明确标注）、`denies --group`（从反馈事件聚合规则/规则指纹/工具/原因/命令全文与命令形态，并注明字段缺口）、`status` 与 `export --out` 导出（默认不含命令摘要） | 复盘反馈、收尾统计 |
+| `host_runtime.py` | 宿主观察事件适配与诊断归并（Codex：PermissionRequest/PostToolUse/SubagentStart/SessionStart，只读摘要注入；记录 `approval_len` 全量长度与 hook 耗时） | Codex 宿主调用时 |
+| `sqlite_ro.py` | 受控只读 sqlite 查询（URI `mode=ro` + `query_only` + authorizer 仅允许读；单条 SQL、拒绝点命令与写函数、行数上限；上限引用 `LIMITS.sql_max`/`sql_limit_max`/`sql_default_limit` 可配置，拒绝/超限打印实际值与上限）；plan/build 只读放行 | 需要只读取数时（替代直接 `sqlite3`） |
 
 ## 消息、补丁和并发
 
@@ -41,6 +41,8 @@
 完整的 apply_patch 补丁即使用 command 字段传递，也只分析声明的增改删和移动目标。缺少目标或混入独立命令时拒绝。Shell 中的命令照常检查。Windows 读取中文文件可用 Get-Content -Encoding UTF8。已登记的 Python 入口支持 -X utf8，其他解释器参数仍按原策略处理。
 
 pending.jsonl 写者在同一把系统文件锁内读取、校验、取号或关闭，再追加并同步。锁文件打开失败（权限/只读/杀软占用）报“无法打开”并保留 errno/winerror、提示重试通常无效；加锁竞争超时报“被其他进程占用”并提示可稍后重试；重号、坏行报错先人工核对原始记录。锁文件可以保留，进程退出自动释放。不要让新旧版本同时写同一账本。
+
+pending 归属与关闭保护：`add` 在记录中写入 `session_id`/`owner`/`batch`（`--session`/`--owner`/`--batch` 显式指定，缺省分别取环境变量 `AGENT_GOVERNANCE_SESSION_ID`/`AGENT_GOVERNANCE_OWNER`/`AGENT_GOVERNANCE_BATCH`；`owner` 缺省回填 `session_id`）；旧记录缺这些字段按空值读取，不影响 `list`/摘要/关闭。`resolve`/`drop` 在关闭事件记录操作者 `session_id` 与 `takeover`：目标记录带 `session_id` 时必须由同会话关闭；跨会话或调用方无会话默认拒绝并提示 `--takeover`，加 `--takeover` 才确认接管关闭。旧记录（无 `session_id`）保持兼容，任意会话或无会话均可关闭。`add --text-file <文件>` 读取 UTF-8 正文（与 `--text` 同样清理并受 `pending_max_text` 限制）；摘要压缩展示的 target 上限取 `limits.pending_max_target`（可配），不再固定截到 23 字。
 
 ## 判定顺序
 
@@ -74,7 +76,7 @@ pending.jsonl 写者在同一把系统文件锁内读取、校验、取号或关
 治理脚本按“子命令 + 参数实例”声明效果（选项重复取最后值、`allow_abbrev=False`）：
 - `ai_doc.py`：`--read-only` + 只读子命令（含 `brief`/`check`）为 `read`；`remap-anchor --dry-run` 为 `read`；`new/edit/set/link/import-md/load/backup/dump/export/promote-pending/sync/remap-anchor` 与普通 `search/get/list/graph/brief/check` 按声明的写面判定（`new/edit/set/link/import-md/promote-pending/remap-anchor` 声明 `.agov/docs/docs.db`、`docs.dump.sql` 及自动刷新的 `.agov/docs/export`、`.agov/view`；`sync` 声明 `docs.dump.sql`、`export`、`.agov/view`；`new` 支持 `--section 名称=正文`（可重复）、`--section-file 名称=路径` 与 `--status` 一次写完整条目；`edit --from-file -` 从 stdin 读正文；`dump --out`、`export --out` 取参数实例落点；`--from-file/--in/--dir` 是读输入）；`check --verify` 会执行条目命令，归 `state`；`-h/--help` 放行；
 - `mode.py`：仅 `get`/`classify`/`explain`/`--help` 放行，`set/reset` 为 `state`；
-- `pending.py`：`add`/`list` 为 `read`（仅追加独立挂起账本，plan 可用；build 的 `add --kind proposed|todo` 由 gate 归 `R-PENDING-PROPOSED` 拒绝；`script_effects.PLAN_WRITE_EXCEPTIONS` 是 plan 例外单一真源，`mode.py` 注入文案由它派生）；`resolve`/`drop` 为 `write` 且声明目标为空（仅 build 放行）；其他子命令 `exec`；`-h/--help` 放行；
+- `pending.py`：`add`/`list` 为 `read`（仅追加独立挂起账本，plan 可用；build 的 `add --kind proposed|todo` 由 gate 归 `R-PENDING-PROPOSED` 拒绝；`script_effects.PLAN_WRITE_EXCEPTIONS` 是 plan 例外单一真源，`mode.py` 注入文案由它派生）；`resolve`/`drop` 为 `write` 且声明目标为空（仅 build 放行；跨会话关闭默认拒绝，需显式 `--takeover`，由 `pending.py` 自身判定）；其他子命令 `exec`；`-h/--help` 放行；
 - `proc_guard.py`：仅 `check --read-only`（可带 `--ignore-stale`）放行，`check`/`record`/`clear` 为 `state`；
 - `doctor.py`、`sqlite_ro.py`、`selftest.py`、`.agov/docs/selftest_docs.py`、`scripts/verify.py`、`scripts/check_knowledge.py`：诊断/受控只读脚本，`read` 且无写盘副作用；`-h/--help` 放行；直接 `sqlite3` 不在只读表（CLI 点命令、`-cmd`、`writefile()`、多语句无法静态约束），plan 下拒绝并提示改用 `sqlite_ro.py`；
 - `scripts/check_all.py`：`--help` 为 `read`；普通执行为 `exec`（会跑编译并写 docs 库，plan 拒绝）；`--verify` 会执行条目 verify，归 `state`（仅人工终端/CI）；
@@ -84,7 +86,7 @@ pending.jsonl 写者在同一把系统文件锁内读取、校验、取号或关
 - POSIX shell / cmd 包装器（Codex 常见 `bash -lc "…"`、`sh -c …`、`cmd /c …`）：同样解包后交回 `analyze()`，仅内层全只读才判 `read`；脚本文件、`-s`、裸解释器、`cmd /k` 与嵌套包装器维持 `exec`。不解包会让 plan 下所有只读命令被拒，闸门等于失效。
 - 补丁式写工具（Codex `apply_patch`）：从补丁文本的 `*** Add|Update|Delete File:` 与 `*** Move to:` 取真实写/删目标，按目标判定受保护路径与删除红线；只对名字含 `patch` 的工具生效，`Write/Edit` 正文里出现补丁文本不算目标。
 
-`audit.jsonl` 的 `cmd` 摘要写入前会脱敏（`token/password/secret/api-key`、URL 查询参数、`Authorization`/`Bearer` 值 → `***`），再截断 200 字符；feedback 的 `policy` 事件另存 `reason`、`hint`、`tool_kind`、`cmd_full` 与 `cmd_len`（`cmd_digest` 兼容保留）。每条记录带 `rules` 规则层指纹（`.agov/hook/*.py` 内容哈希前 12 位），与 `doctor` 输出的「规则指纹」比对可区分升级前旧记录与当前规则层缺陷；复盘用 `doctor.py --stats [--since TS] [--rules 指纹]`（含按规则/规则指纹/日期/指纹×规则分布，读 `audit.1.jsonl`+`audit.jsonl` 两代）与 `doctor.py --denies [--since TS] [--rules 指纹] [--last N] [--group]`（`--group` 按规则/指纹/命令形态聚合并标出只读命令误拒候选，`--json` 输出结构化结果）；默认输出列出挂起项数量、陈旧项（>7 天）与前 5 条。
+`audit.jsonl` 的 `cmd` 摘要写入前会脱敏（`token/password/secret/api-key`、URL 查询参数、`Authorization`/`Bearer` 值 → `***`），再截断 200 字符，并写全量长度字段（`cmd_len`/`reason_len` 等）；feedback 的 `policy` 事件另存 `reason`/`reason_len`、`hint`/`hint_len`、`tool_kind`、`cmd_full`/`cmd_full_len`、`cmd_digest`/`cmd_digest_len` 与 `cmd_len`（脱敏截断字段均配全量长度字段，不静默截断）。每条记录带 `rules` 规则层指纹（`.agov/hook/*.py` 内容哈希前 12 位），与 `doctor` 输出的「规则指纹」比对可区分升级前旧记录与当前规则层缺陷。审计超过 `audit_max_bytes` 轮转：active 记录先并入 `audit-rollup.json`（按天/规则指纹滚动摘要），旧 `audit.1.jsonl` 归档为 `audit-<时间>.jsonl`，active 改名 `audit.1.jsonl`；归档保留天数与反馈事件保留窗口一致（`feedback_retention_days`，默认 30 天），复盘读取全部轮转代与滚动摘要，避免反馈还在保留窗口而对应审计已被覆盖（`expired` 误报）。复盘用 `doctor.py --stats [--since TS] [--rules 指纹]`（含按规则/规则指纹/日期/指纹×规则分布与滚动摘要，读归档+`audit.1.jsonl`+`audit.jsonl` 全部代）与 `doctor.py --denies [--since TS] [--rules 指纹] [--last N] [--group]`（`--group` 按规则/指纹/命令形态聚合，只读误拒候选覆盖全部审计窗口，补动词/控制流/只读 heredoc 识别，保守不误伤；`--json` 输出结构化结果）；默认输出列出挂起项数量、陈旧项（>7 天）与前 5 条。`feedback.py denies --group` 从反馈事件聚合规则/规则指纹/工具/原因/命令全文/命令形态，并在 `field_gaps`/`missing_fields` 注明 call、reason 等字段缺口（缺 `tool_use_id` 的宿主不误报）。
 静态命令解析的已知边界：heredoc/here-string 正文按数据区屏蔽（不作为写目标/重定向；plan 仍 fail-closed）；Python 内联脚本（`python -c` / `python - <<EOF`）在 build 下先按 AST 实际写目标判受保护路径（解析 cwd 动态根；unknown 只查写/执行 sink 及其传递赋值里的受保护字面量；注释/无关替换数据不算写入；仅无法解析脚本时回退行内扫描 fail-closed），其他解释器执行时保留受保护路径行内扫描；PowerShell `ForEach-Object` 脚本块仅在块内命令全部只读时放行（跨管道断开的 `{... | ...}` 先合并再判定），其他 PowerShell 脚本块、变量间接拼接等无法完全静态判定，按 fail-closed 处理或受限于字符串扫描；`xargs` 仅后接只读白名单命令时放行；对抗式绕过请用 OS/容器沙箱。
 `ai_doc.py` 在 plan 下只放行 `--read-only` 形式（如 `--read-only check`、`--read-only search`）；非 `--read-only` 的只读子命令在 build 放行。
 `scripts/verify.py`、`scripts/check_knowledge.py` 属诊断脚本，放行；`python -c` 仅命中 `py_analysis.readonly_expr` 严格白名单（只读模块/只读方法/只读 open）才在 plan 放行；`node -e`、未知 `python -m`、任意自定义脚本、`sh -c` 不静态判定为只读（设计拒绝，需进入 build）。
@@ -193,6 +195,11 @@ WorkBuddy 事件没有 `turn_id`，授权按会话级绑定（`workbuddy:<sid>` 
 
 pi 2026-12 探针清单（待实测回填）：`read`/`grep`/`find`/`ls`/`tool_search` 应放行，`write`/`edit`/`bash`/`powershell` 应在 plan 拒绝并写审计，`subagent`（含 single/parallel/chain）应放行并继承会话模式，`codemode`/`mcp__*` 应在 plan 按未知拒绝；若某工具无审计记录说明未触发 `tool_call`，靠宿主沙箱/审批兜底。子代理内部工具是否逐个触发 `tool_call` 待实测回填。
 
+`doctor.py` 在上述 `宿主覆盖` 提醒之外输出：
+- **事件覆盖**：逐宿主读取 `.trae/hooks.json`、`.codex/hooks.json`、WorkBuddy 用户级 `settings.json`（或旧 `.codebuddy/settings.json`）与 `.pi/extensions/agent-governance.ts`，列出已配置事件与相对期望缺失项；Trae 模板仅 `UserPromptSubmit`/`PreToolUse`，明确标缺 `SubagentStart`/`PostToolUse`（`DeleteFile` 仍不触发 `PreToolUse`）。
+- **项目信任**：只读基于模板/配置/审计/覆盖证据；宿主侧信任开关与 `/hooks` 信任状态无法从仓库静态探测时写「未知」，不编造已信任。
+- **扩展加载**：有该宿主 `host=true` 审计或反馈事件时写「已观测到宿主调用（仅证明窗口内加载过）」及最近时间/来源；只有配置文件而无调用证据时写「配置存在但未观测到宿主调用（未知：未信任/未启用/窗口内未触发）」；未配置写「未配置（未加载）」。pi 扩展文件存在不等于 project trust 已加载。
+
 ## build 的寿命
 
 `do` 之后能写多久，由事件而不是时钟决定：
@@ -209,12 +216,17 @@ pi 2026-12 探针清单（待实测回填）：`read`/`grep`/`find`/`ls`/`tool_s
 
 默认放在 git 目录（`<repo>/.git/agent-governance/`）：不进版本库，每个 worktree 各自独立。不是 git 仓库时回落到 `.agov/state/`。可用 `AGENT_GOVERNANCE_STATE` 覆盖；若 Hook 跑在沙箱里写不进 `.git`，就把它设成 `.agov/state`。
 
+**“state 目录看 `.agov/state`”的误判来源**：`protected_paths` 默认仍列 `.agov/state`（保护名单不等于实际状态目录），加上非 git 仓库回落路径、旧版示例与部分沙箱说明都写到 `.agov/state`，容易把保护项/回落示例误当成默认状态目录。真实 `_common.state_location()` 优先级是：`AGENT_GOVERNANCE_STATE` 环境变量 → git 目录 `<repo>/.git/agent-governance`（worktree 按 `.git` 文件里的 `gitdir` 解析）→ 仅非 git 仓库才回落 `<repo>/.agov/state`。`doctor.py` 的 `state` 行打印实际路径与 `source`（`environment`/`git`/`repository`），并附“状态说明”行；排障时以该输出为准，不要直接翻 `.agov/state`。
+
 | 路径 | 内容 |
 |---|---|
 | `modes/s-<hash>.json` | 每个会话一个槽：`{mode, msg_sha, session_id, ts, host_prompt, authorized_download}` |
 | `modes/manual.json` | 人工终端通配槽（`session_id="*"`） |
-| `config.json` | `{mode_ttl_min, allow_network, protected_paths, proc_nopid_stale_hours, proc_retention_days, feedback_enabled, feedback_retention_days, feedback_max_mb, feedback_capture_cmd, feedback_capture_prompt, readonly_tools}`；`mode_ttl_min: 0` = 不按时间过期；无 pid 登记超 `proc_nopid_stale_hours`（默认 2）标 stale 默认忽略，`exited/stale` 超 `proc_retention_days`（默认 30）保存时清理 |
-| `audit.jsonl` | 每次判定的追加日志（含放行，带 mode / rule / host / session 会话指纹 / cmd 命令摘要，超过 2MB 轮转） |
+| `config.json` | `{mode_ttl_min, allow_network, protected_paths, proc_nopid_stale_hours, proc_retention_days, feedback_enabled, feedback_retention_days, feedback_max_mb, feedback_capture_cmd, feedback_capture_prompt, readonly_tools, limits}`；`mode_ttl_min: 0` = 不按时间过期；无 pid 登记超 `proc_nopid_stale_hours`（默认 2）标 stale 默认忽略，`exited/stale` 超 `proc_retention_days`（默认 30）保存时清理；`limits.<key>` 覆盖 `_common.LIMITS`（含 `cmd_digest_max`/`error_detail_max`/`agents_max_chars`/`hook_timeout_ms`/`knowledge_max_range_span` 等，非法值回退默认） |
+| `audit.jsonl` | 每次判定的追加日志（含放行，带 mode / rule / host / session 会话指纹 / cmd 命令摘要 / `cmd_len` / `reason_len` / `hook_started_at` / `hook_elapsed_ms`，超过 2MB 轮转） |
+| `audit.1.jsonl` | 最近一次轮转的上一代审计（兼容旧读取器）；更早代归档为 `audit-<时间>.jsonl` |
+| `audit-<时间>.jsonl` | 审计归档代；按 `feedback_retention_days` 保留，与反馈事件窗口对齐 |
+| `audit-rollup.json` | 按天/规则指纹滚动摘要（`by_day`/`by_day_rules`/`by_rules`），归档清理后仍保留历史计数 |
 | `procs.json` | 登记的进程 |
 
 模式槽写入为原子替换；每次写槽后清理超过 30 天未更新的槽，并保证会话槽不超过 100 个（按 `ts` 清理最旧，保留 `manual.json` 与本次写入槽）。旧单槽 `mode.json` 不再读取，`mode.py reset` 会清除全部槽与遗留文件。
@@ -227,12 +239,14 @@ pi 2026-12 探针清单（待实测回填）：`read`/`grep`/`find`/`ls`/`tool_s
 
 ## 自反馈事件流与诊断
 
-`_common.feedback_write()` 在判定热路径静默追加 `<state_dir>/feedback/events-YYYY-MM-DD.jsonl`，默认记录脱敏摘要与用户消息上下文（`feedback_capture_prompt` 可关；本地状态目录，不入库）；默认开启，`config.json` 用 `feedback_enabled`、`feedback_retention_days`（默认 30 天）、`feedback_max_mb`（默认 20MB，当天文件不删）、`feedback_capture_cmd`（默认记脱敏命令摘要）、`feedback_capture_prompt`（默认记脱敏用户消息全文）控制。事件类型：`prompt`/`mode`/`policy`/`observe`/`error`；`policy` 带 `adapter`、`session` 指纹、`auth_source`（`slot`/`manual`/`none`）、`tool_kind`、`reason`、`hint`、`cmd_digest`、`cmd_full`（≤4000 字符）与 `cmd_len`；`prompt` 带 `prompt_text`（默认开启）；`observe` 带 `session`、`rules`、`exit_code`。写失败/裁剪计数记在 `feedback/.health.json`（best-effort）。
+`_common.feedback_write()` 在判定热路径静默追加 `<state_dir>/feedback/events-YYYY-MM-DD.jsonl`，默认记录脱敏摘要与用户消息上下文（`feedback_capture_prompt` 可关；本地状态目录，不入库）；默认开启，`config.json` 用 `feedback_enabled`、`feedback_retention_days`（默认 30 天，同时作为审计归档保留窗口）、`feedback_max_mb`（默认 20MB，当天文件不删）、`feedback_capture_cmd`（默认记脱敏命令摘要）、`feedback_capture_prompt`（默认记脱敏用户消息全文）控制。事件类型：`prompt`/`mode`/`policy`/`observe`/`error`/`hook`；`policy` 带 `adapter`、`session` 指纹、`auth_source`（`slot`/`manual`/`none`）、`tool_kind`、`reason`/`reason_len`、`hint`/`hint_len`、`cmd_digest`/`cmd_digest_len`、`cmd_full`/`cmd_full_len`（≤`feedback_cmd_max`）与 `cmd_len`；`prompt` 带 `prompt_text`（默认开启），并约定记录 `triggers_injected`（是否注入触发摘要）与 `triggers_len`（注入长度）、`brief_len`（首轮摘要长度）——缺失按“未知”统计、不误报；`observe` 带 `session`、`rules`、`exit_code`、`approval_len`；`hook` 事件记录 `hook`/`hook_id`/`hook_phase`（start/finish）/`hook_started_at`/`hook_finished_at`/`hook_elapsed_ms`/`hook_timeout_ms`/`hook_over_timeout`/`hook_status`，开始与完成同名 `hook_id` 配对，进程被 30s 超时杀掉时留下未配对 start 以暴露超时（旧事件缺字段兼容忽略）。写失败/裁剪计数记在 `feedback/.health.json`（best-effort）。
 
-- `feedback.py summary [--since ...] [--json]`（`doctor.py --feedback` 同源）：按类型、宿主（`adapter`）、消息判定、拒绝规则、工具、按会话工具调用次数（`calls_by_session`/`call_counts`：会话数/总调用/均值/最大/分布桶）聚合；诊断分未触发、工具未覆盖、记录丢失、过期未核对、宿主异常。
-- 诊断边界：`lost` 只统计 audit 两代窗口内（`ts >= 最早 audit 时间`）仍查不到对应 `call` 的 policy 事件；窗口外或无 audit 文件/无有效 ts 计入 `expired`，不误报丢失。`untriggered` 仅当有 prompt 无 policy 且最新 prompt 之后存在 `host=true` 审计记录时为 1；纯文本轮不误报（仅降级提示）。旧事件无 `session` 不计入会话调用分布。
+宿主适配元数据（`runtime`）对所有宿主记录 `session`/`session_id`、`tool_use_id`，存在时记录 `agent_id`/`agent_type`/`hook_event`/`parent_session`；`call` 仅在同宿主要求的字段齐全时生成（Codex: `session_id`+`turn_id`+`tool_use_id`/`call_id`；WorkBuddy/Trae/pi: `session_id`+`tool_use_id`/`call_id`），字段缺失保持空、不猜测、不误报。
+
+- `feedback.py summary [--since ...] [--json]`（`doctor.py --feedback` 同源）：按类型、宿主（`adapter`）、消息判定、拒绝规则、工具、按会话工具调用次数（`calls_by_session`/`call_counts`：会话数/总调用/均值/最大/分布桶）、按天与按天/规则指纹（`by_day`/`by_day_rules`）、prompt 触发摘要注入/长度（`prompt_triggers`）、hook 耗时与时延超时（`hook_timing`）聚合；诊断分未触发、工具未覆盖、记录丢失、过期未核对、宿主异常。
+- 诊断边界：`lost` 只统计 audit 全部轮转代窗口内（读 `audit-*.jsonl`+`audit.1.jsonl`+`audit.jsonl`，`ts >= 最早 audit 时间`）仍查不到对应 `call` 的 policy 事件；窗口外或无 audit 文件/无有效 ts 计入 `expired`，并输出 `expired_by_day`/`expired_by_rules`/`expired_reasons`，不误报丢失；缺 `call` 的 policy（宿主未提供 `tool_use_id` 等）只记 `policy_missing_call` 缺口、不计丢失/过期。`untriggered` 仅当有 prompt 无 policy 且最新 prompt 之后存在 `host=true` 审计记录时为 1；纯文本轮不误报（仅降级提示）。旧事件无 `session` 不计入会话调用分布。
 - `feedback.py export --out <文件> [--include-cmd] [--include-context]` 写文件（人工终端或 build）；默认不含命令摘要/上下文，`--include-context` 才带 `prompt_text`。
-- `feedback.py denies [--since ...] [--group] [--json]`（只读）按规则/指纹/工具/原因聚合拒绝事件；`report [--since ...] [--json]`（只读）输出 M-001 反馈数据底稿；`status` 显示上下文开关、最近事件与健康计数。
+- `feedback.py denies [--since ...] [--group] [--json]`（只读）按规则/指纹/工具/原因聚合拒绝事件；`--group` 真正输出聚合组：`group.by_rule`/`by_fingerprint`/`by_tool`/`by_reason`/`by_cmd_shape`/`by_cmd_full`/`by_rules_rule`/`by_adapter`/`by_mode`/`by_day` 及 `missing_fields`（字段缺口注明，缺 `tool_use_id` 不误报）；`report [--since ...] [--json]`（只读）合并 audit 与 feedback 底稿（审计统计/按天/规则指纹/滚动摘要 + 数据源缺失标注），`status` 显示上下文开关、最近事件与健康计数。
 - `readonly_tools` 只扩展 consult 放行面，不能降级已知 write/shell/delegate 工具；委托类（Agent 等）已默认放行并继承会话模式，`delegate_readonly_adapters` 仅保留兼容配置。
 
 ## 排障

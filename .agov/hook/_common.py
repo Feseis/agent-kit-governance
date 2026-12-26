@@ -45,6 +45,11 @@ LIMITS = {
     "sql_limit_max": 1000,
     "sql_default_limit": 100,
     "approval_result_max": 40,
+    "cmd_digest_max": 120,
+    "error_detail_max": 200,
+    "agents_max_chars": 8000,
+    "hook_timeout_ms": 30000,
+    "knowledge_max_range_span": 1000,
 }
 
 DEFAULT_CONFIG = {
@@ -175,12 +180,25 @@ def event_metadata(event, phase):
     turn = event_id(event, "turn_id")
     tool = event_id(event, "tool_use_id") or event_id(event, "call_id")
     permission = event_id(event, "permission_mode")
+    agent_id = event_id(event, "agent_id")
+    agent_type = event_id(event, "agent_type")
+    hook_event = event_id(event, "hook_event_name") or event_id(event, "hook_event")
+    parent = event_id(event, "parent_session_id")
     known_permissions = {"default", "acceptEdits", "plan", "dontAsk", "bypassPermissions"}
+    # 各宿主的调用标识：字段缺失时 call 保持空（不猜测、不误报）。
     linked = ((kind == "codex" and sid and turn and tool) or
-              (kind == "workbuddy" and sid and tool))
+              (kind in ("workbuddy", "trae", "pi") and sid and tool))
     return {"version": 1, "adapter": kind, "phase": phase,
             "turn": sha12(turn) if turn else None,
             "call": sha12(json.dumps([sid, turn, tool])) if linked else None,
+            "linked": bool(linked),
+            "session": sha12(sid) if sid else None,
+            "session_id": sid or None,
+            "tool_use_id": tool if tool else None,
+            "agent_id": agent_id or None,
+            "agent_type": agent_type or None,
+            "hook_event": hook_event or None,
+            "parent_session": sha12(parent) if parent else None,
             "permission_mode": permission if permission in known_permissions else None,
             "python": sys.executable, "python_version": list(sys.version_info[:3]),
             "state_source": state_location()[1]}
@@ -915,13 +933,110 @@ def file_lock(path):
         yield
 
 
+AUDIT_ARCHIVE_PREFIX = "audit-"
+AUDIT_ROLLUP_NAME = "audit-rollup.json"
+
+
+def _audit_records_of(path: Path):
+    try:
+        for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
+            if not line.strip():
+                continue
+            try:
+                rec = json.loads(line)
+            except Exception:
+                continue
+            if isinstance(rec, dict):
+                yield rec
+    except OSError:
+        return
+
+
+def _audit_rollup_add(base: Path, records) -> None:
+    """把刚轮转出的 active 文件记录并入按天/规则指纹滚动摘要（每段只入一次）。"""
+    path = base / AUDIT_ROLLUP_NAME
+    data = load_json(path, {})
+    if not isinstance(data, dict) or data.get("version") != 1:
+        data = {}
+    by_day = data.get("by_day") if isinstance(data.get("by_day"), dict) else {}
+    by_day_rules = data.get("by_day_rules") if isinstance(data.get("by_day_rules"), dict) else {}
+    by_rules = data.get("by_rules") if isinstance(data.get("by_rules"), dict) else {}
+    for rec in records:
+        day = str(rec.get("ts") or "")[:10] or "(无时间)"
+        rev = str(rec.get("rules") or "(无指纹/旧规则层)")
+        bucket = by_day.setdefault(day, {"total": 0, "allow": 0, "deny": 0, "error": 0})
+        bucket["total"] = int(bucket.get("total") or 0) + 1
+        decision = rec.get("decision") or "unknown"
+        if decision in ("allow", "deny", "error"):
+            bucket[decision] = int(bucket.get(decision) or 0) + 1
+        rules_day = by_day_rules.setdefault(day, {})
+        rules_day[rev] = int(rules_day.get(rev) or 0) + 1
+        by_rules[rev] = int(by_rules.get(rev) or 0) + 1
+    data.update({"version": 1, "updated": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                 "by_day": by_day, "by_day_rules": by_day_rules, "by_rules": by_rules})
+    save_json(path, data)
+
+
+def _audit_archive_name(base: Path, mtime: float) -> Path:
+    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(mtime))
+    cand = base / ("%s%s.jsonl" % (AUDIT_ARCHIVE_PREFIX, stamp))
+    n = 1
+    while cand.exists():
+        cand = base / ("%s%s-%d.jsonl" % (AUDIT_ARCHIVE_PREFIX, stamp, n))
+        n += 1
+    return cand
+
+
+def _audit_rotate(path: Path, cfg: dict) -> None:
+    """轮转：active 记录并入滚动摘要；旧 audit.1 归档为 audit-<时间>.jsonl；active → audit.1。"""
+    base = path.parent
+    try:
+        _audit_rollup_add(base, list(_audit_records_of(path)))
+    except Exception:
+        pass
+    legacy = base / "audit.1.jsonl"
+    if legacy.is_file():
+        try:
+            dest = _audit_archive_name(base, legacy.stat().st_mtime)
+            os.replace(legacy, dest)
+        except OSError:
+            pass
+    os.replace(path, legacy)
+    _audit_prune_archives(base, cfg)
+
+
+def _audit_prune_archives(base: Path, cfg: dict) -> None:
+    """归档保留窗口与反馈事件一致（feedback_retention_days，默认 30 天）。"""
+    try:
+        days = int(cfg.get("audit_retention_days") or cfg.get("feedback_retention_days") or 30)
+    except Exception:
+        days = 30
+    if days <= 0:
+        return
+    cutoff = time.time() - days * 86400
+    for f in base.glob("%s*.jsonl" % AUDIT_ARCHIVE_PREFIX):
+        try:
+            if f.is_file() and f.stat().st_mtime < cutoff:
+                f.unlink()
+        except OSError:
+            pass
+
+
+def audit_rollup(sd=None) -> dict:
+    """只读读取审计滚动摘要（按天/规则指纹）。"""
+    base = Path(sd) if sd is not None else state_dir(create=False)
+    data = load_json(base / AUDIT_ROLLUP_NAME, {})
+    return data if isinstance(data, dict) else {}
+
+
 def audit(record: dict) -> str:
     try:
+        cfg = load_config()
         path = state_dir() / AUDIT_NAME
         line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), **record}, ensure_ascii=False)
         with file_lock(path.with_suffix(".lock")):
-            if path.exists() and path.stat().st_size > limit("audit_max_bytes"):
-                path.replace(path.with_name("audit.1.jsonl"))
+            if path.exists() and path.stat().st_size > limit("audit_max_bytes", cfg):
+                _audit_rotate(path, cfg)
             with path.open("a", encoding="utf-8", newline="\n") as stream:
                 stream.write(line + "\n")
         return ""
@@ -1014,6 +1129,8 @@ def feedback_write(kind: str, cfg: dict = None, **fields) -> str:
         base.mkdir(parents=True, exist_ok=True)
         path = base / ("events-%s.jsonl" % time.strftime("%Y-%m-%d"))
         record = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "kind": kind}
+        if "rules" not in fields:
+            record["rules"] = rules_rev()
         record.update({k: v for k, v in fields.items() if v is not None})
         line = json.dumps(record, ensure_ascii=False)
         with file_lock(base / ".lock"):
@@ -1032,6 +1149,82 @@ def feedback_write(kind: str, cfg: dict = None, **fields) -> str:
         return "反馈记录不可写（%s）" % type(exc).__name__
 
 
+_HOOK_TIMERS = {}
+
+
+def _iso_now() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def hook_begin(name: str, event: dict = None, cfg: dict = None) -> dict:
+    """记录 hook 开始（feedback 事件；进程被 30s 超时杀掉时留下未配对 start）。"""
+    started_at = time.time()
+    timer = {"hook_id": "%s-%d-%d" % (name, os.getpid(), time.time_ns()),
+             "hook_started_at": _iso_now(), "started_wall": started_at,
+             "started_mono": time.monotonic(), "session": None, "adapter": host_adapter()}
+    _HOOK_TIMERS[name] = timer
+    if event:
+        hook_bind(name, event)
+    try:
+        timeout = limit("hook_timeout_ms", cfg)
+    except Exception:
+        timeout = LIMITS["hook_timeout_ms"]
+    feedback_write("hook", cfg=cfg, hook=name, hook_id=timer["hook_id"],
+                   hook_phase="start", hook_started_at=timer["hook_started_at"],
+                   hook_finished_at=None, hook_elapsed_ms=None,
+                   hook_timeout_ms=timeout, hook_over_timeout=None,
+                   session=timer["session"], adapter=timer["adapter"], pid=os.getpid())
+    return timer
+
+
+def hook_bind(name: str, event: dict) -> None:
+    """绑定事件里的会话指纹/适配器，供完成事件与审计记录复用。"""
+    timer = _HOOK_TIMERS.get(name)
+    if not timer or not isinstance(event, dict):
+        return
+    sid = event_id(event, "session_id")
+    if sid:
+        timer["session"] = sha12(sid)
+    if event_id(event, "hook_event_name") or event_id(event, "hook_event"):
+        timer["hook_event"] = event_id(event, "hook_event_name") or event_id(event, "hook_event")
+
+
+def hook_fields(name: str = "gate") -> dict:
+    """当前活跃 hook 的开始/耗时字段；无计时（测试直接调 emit）返回空 dict。"""
+    timer = _HOOK_TIMERS.get(name)
+    if not timer:
+        return {}
+    elapsed = max(0, int(round((time.monotonic() - timer["started_mono"]) * 1000)))
+    return {"hook_id": timer["hook_id"],
+            "hook_started_at": timer["hook_started_at"],
+            "hook_elapsed_ms": elapsed}
+
+
+def hook_end(name: str = "gate", event: dict = None, cfg: dict = None,
+             status: str = "done") -> int:
+    """记录 hook 完成与总耗时（毫秒）；与开始事件同名 hook_id 配对。"""
+    timer = _HOOK_TIMERS.pop(name, None)
+    if not timer:
+        return 0
+    if event:
+        sid = event_id(event, "session_id")
+        if sid:
+            timer["session"] = sha12(sid)
+    elapsed = max(0, int(round((time.monotonic() - timer["started_mono"]) * 1000)))
+    try:
+        timeout = limit("hook_timeout_ms", cfg)
+    except Exception:
+        timeout = LIMITS["hook_timeout_ms"]
+    feedback_write(
+        "hook", cfg=cfg, hook=name, hook_id=timer["hook_id"], hook_phase="finish",
+        hook_started_at=timer["hook_started_at"], hook_finished_at=_iso_now(),
+        hook_elapsed_ms=elapsed, hook_timeout_ms=timeout,
+        hook_over_timeout=bool(elapsed >= timeout), hook_status=status,
+        session=timer["session"], adapter=timer["adapter"], pid=os.getpid(),
+        hook_event=timer.get("hook_event"))
+    return elapsed
+
+
 def emit(code: int, rule: str = "", reason: str = "", hint: str = "",
          event: dict = None, explain: bool = False, mode: str = "",
          fmt: str = "exit", cfg: dict = None) -> None:
@@ -1042,18 +1235,23 @@ def emit(code: int, rule: str = "", reason: str = "", hint: str = "",
     sid = str((event or {}).get("session_id") or "")
     cmd = extract_command(event or {})
     decision = "deny" if code == DENY else ("allow" if code == ALLOW else "error")
+    redacted_reason = redact_text(reason)
+    redacted_hint = redact_text(hint)
+    redacted_cmd = redact_text(cmd) if cmd else ""
+    reason_max = limit("reason_audit_max")
     record = {
         "tool": (event or {}).get("_tool", tool_name(event or {})),
         "mode": mode,
         "decision": decision,
         "rule": rule,
-        "reason": redact_text(reason)[:limit("reason_audit_max")],
+        "reason": redacted_reason[:reason_max],
+        "reason_len": len(reason),
         "host": os.environ.get("AGENT_GOVERNANCE_HOST") == "1",   # 区分宿主调用与手工调用
         "session": sha12(sid) if sid else "",              # 会话指纹，便于按会话复盘
         "rules": rules_rev(),                              # 规则层指纹，区分升级前后记录
     }
     if cmd:
-        record["cmd"] = redact_cmd(cmd)                    # 脱敏后的命令摘要（≤200）
+        record["cmd"] = redacted_cmd[:limit("cmd_audit_max")]  # 脱敏后的命令摘要（≤cmd_audit_max）
         record["cmd_len"] = len(cmd)                       # 原始长度，判断是否截断
     record["runtime"] = event_metadata(event or {}, "policy")
     auth = (event or {}).get("_auth")
@@ -1061,6 +1259,9 @@ def emit(code: int, rule: str = "", reason: str = "", hint: str = "",
         record["auth"] = {k: auth.get(k) for k in
                           ("source", "adapter", "turn_bound", "msg_sha", "turn", "slot_ts", "override")
                           if auth.get(k) is not None}
+    hook = hook_fields("gate")
+    if hook:
+        record.update(hook)
     failure = audit(record)
     if failure:
         if codex_active() and code == ALLOW:
@@ -1073,6 +1274,7 @@ def emit(code: int, rule: str = "", reason: str = "", hint: str = "",
     except Exception:
         tool_kind = ""
     capture_cmd = bool(cfg.get("feedback_capture_cmd", True))
+    cmd_full_len = len(cmd) if cmd else None
     feedback_write(
         "policy",
         cfg=cfg,
@@ -1082,16 +1284,21 @@ def emit(code: int, rule: str = "", reason: str = "", hint: str = "",
         mode=mode,
         decision=decision,
         rule=rule or None,
-        reason=(redact_text(reason)[:limit("reason_hint_max")] if reason else None),
-        hint=(redact_text(hint)[:limit("reason_hint_max")] if hint else None),
+        reason=(redacted_reason[:limit("reason_hint_max")] if reason else None),
+        reason_len=(len(reason) if reason else None),
+        hint=(redacted_hint[:limit("reason_hint_max")] if hint else None),
+        hint_len=(len(hint) if hint else None),
         auth_source=(auth or {}).get("source") if isinstance(auth, dict) else None,
         turn_bound=(auth or {}).get("turn_bound") if isinstance(auth, dict) else None,
         call=record["runtime"].get("call"),
         session=record["session"] or None,
-        cmd_digest=(redact_cmd(cmd, 120) if (cmd and capture_cmd) else None),
-        cmd_full=(redact_cmd(cmd, limit("feedback_cmd_max")) if (cmd and capture_cmd) else None),
+        cmd_digest=(redacted_cmd[:limit("cmd_digest_max")] if (cmd and capture_cmd) else None),
+        cmd_digest_len=(len(cmd) if (cmd and capture_cmd) else None),
+        cmd_full=(redacted_cmd[:limit("feedback_cmd_max")] if (cmd and capture_cmd) else None),
+        cmd_full_len=(cmd_full_len if (cmd and capture_cmd) else None),
         cmd_len=(len(cmd) if cmd else None),
         rules=record["rules"],
+        **hook,
     )
 
     if code == ALLOW and not explain:
