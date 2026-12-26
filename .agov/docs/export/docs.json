@@ -93,9 +93,9 @@
     }
   },
   "stats": {
-    "total": 130,
-    "active": 128,
-    "effective": 67,
+    "total": 131,
+    "active": 129,
+    "effective": 68,
     "pending": 3,
     "todos": 3,
     "completed": 48,
@@ -104,13 +104,13 @@
     "historical": 2,
     "archived": 2,
     "by_kind": {
-      "decision": 65,
+      "decision": 66,
       "manual": 2,
       "spec": 1,
       "todo": 62
     },
     "by_status": {
-      "生效": 67,
+      "生效": 68,
       "待办": 3,
       "已完成": 48,
       "搁置": 10,
@@ -119,7 +119,7 @@
     "by_kind_status": {
       "decision": {
         "已废弃": 1,
-        "生效": 64
+        "生效": 65
       },
       "manual": {
         "生效": 2
@@ -1048,6 +1048,17 @@
       "incoming": [],
       "mentions": [],
       "mentioned_by": [
+        {
+          "id": "D-066",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "背景",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
         {
           "id": "T-002",
           "origin": "mention",
@@ -6142,6 +6153,77 @@
           "rev": 3,
           "ts": "2026-12-26T21:54:10",
           "op": "update"
+        }
+      ]
+    },
+    {
+      "id": "D-066",
+      "kind": "decision",
+      "title": "文档存储保持 SQLite 真源模式，不做纯文本重构",
+      "status": "生效",
+      "seq": 66,
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "supersedes": null,
+      "deleted_at": null,
+      "anchor": "",
+      "verify": "",
+      "sections": [
+        {
+          "seq": 1,
+          "kind": "背景",
+          "heading": "背景",
+          "body": "fall 项目近期完成「数据库→纯文本」存储重构，用户据此提出评估本项目 .agov/docs 是否也由 SQLite 迁为纯文本。评估结论：当前架构为 docs.db 工作真源 + docs.dump.sql git 可见层 + export/*.md 与 .agov/view 阅读层（D-014），纯文本收益部分已由 dump/export 获得；fall 反馈痛点（readiness、edit 行级替换、正文路径校验、verify 可见、过载提示、审批落点、mentions 同步、brief 截断、R13 提示、锁重试）与存储形态正交，可由增量改进解决；整体重构需重写结构化契约、并发与迁移路径，成本高于收益。"
+        },
+        {
+          "seq": 2,
+          "kind": "决策",
+          "heading": "决策",
+          "body": "1) 保持数据库模式：docs.db 仍为唯一工作真源，docs.dump.sql 为 git 可见层，export 与 .agov/view 为派生物；不做 DB→纯文本整体重构。2) 删除挂起项 P-027；fall 2026-12-27 反馈改进保留在 P-026，按增量方式落地（todo readiness 字段、edit 行级替换、正文路径告警、只读 verify 清单、brief R13 提示与 mentions 默认同步等）。3) 重启重构条件（满足其一再立评审）：并发写锁冲突或 dump 合并冲突有审计证据且高频；外部贡献者需无 Python 环境编辑文档；文档规模超约 500 篇或派生同步维护成本超过存储层；docs 本体需作为 git diff 主审阅对象。若启动须分阶段：设计评审与 md↔DB 无损往返/迁移/回滚矩阵 → md 为源、SQLite 降级为派生索引 → 去 DB 依赖。"
+        },
+        {
+          "seq": 3,
+          "kind": "取舍",
+          "heading": "取舍",
+          "body": "保留 SQLite 的结构化约束（kind/status/link/rev/section/seq/mentions 与事务串行写）；接受 dump/export 同步层与 R10/R13 校验成本，以增量同步提示与写锁重试缓解。"
+        },
+        {
+          "seq": 4,
+          "kind": "影响",
+          "heading": "影响",
+          "body": "无代码改动；删除 P-027；后续 P-026 增量改进按需转 T 条目。"
+        },
+        {
+          "seq": 5,
+          "kind": "验证",
+          "heading": "验证",
+          "body": "文档校验 ai_doc.py check 0 项不通过；D-066 已写入 dump 与 export。"
+        }
+      ],
+      "outgoing": [],
+      "incoming": [],
+      "mentions": [
+        {
+          "id": "D-014",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "背景",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        }
+      ],
+      "mentioned_by": [],
+      "superseded_by": [],
+      "replacement_heads": [],
+      "supersedes_chain": [],
+      "revs": [
+        {
+          "rev": 1,
+          "ts": "2026-12-27T02:46:20",
+          "op": "create"
         }
       ]
     },
