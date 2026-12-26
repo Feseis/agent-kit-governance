@@ -24,7 +24,7 @@
 | 事件字段 | 两事件可见会话、工具与消息 | 仅 UserPromptSubmit/PreToolUse；无 `turn_id`/`parent_session_id`/`permission_mode`；`agent_id`/`agent_type` 恒 `solo_agent` |
 | 宿主权限/执行结果 | 无事件证据应标未知 | 模板未订阅权限/结果事件；doctor approval/execution 为 null（未知） |
 | 工具覆盖 | 写/删/委托工具逐项探针 | 覆盖 Read/Grep/Glob/Write/Edit/RunCommand(Shell)；DeleteFile/TodoWrite/ToolSearch/DeferExecuteTool/外层 Agent 无 PreToolUse 日志与审计 |
-| DeleteFile | 不触发 hook，需宿主审批兜底 | 实测删除成功、无审计；`activeProfileId=auto_approval` 时 `deleteToolApproval` 不生效、无审批弹窗 |
+| DeleteFile | 不触发 hook；兜底取决于 Trae 权限模式 | 实测删除成功、无审计；`activeProfileId=auto_approval` 时 `deleteToolApproval` 不生效、无审批弹窗；用户选择保持“自动审批”，默认靠约定禁 DeleteFile + Shell 删除红线 + git 恢复，仅愿意接受用户弹窗时才可选切自定义开启 `deleteToolApproval` |
 | 子代理血缘 | 是否带父会话标识/可传 parent_session_id | 外层 Agent 不触发；子代理内部 Read/Shell 触发且 `session_id`/`agent_id`/`agent_type` 与父相同、无 `parent_session_id`；沿用父会话槽（build 放行），无独立子槽；SubagentStart/PostToolUse 未订阅→未知 |
 | 受保护路径 | build 写 `.agov/hook` 被拒 | 实时 Write 被拒：host `Exit Code 2`，模型收到 R-PROTECTED，文件未创建，audit host=true deny |
 | 状态目录只读 | 不授予写权限 | 路径为普通文件：gate/mode 均 exit 2；ACL 只读：gate 仍按规则判定并 stderr 报「审计不可写（13）」，mode 写槽失败 exit 2（槽不更新→后续 plan） |
@@ -38,4 +38,4 @@
 
 - plan 轮下的拒绝探针与 DeleteFile 审批弹窗需在用户消息不带 `do` 的 plan 轮补测（本 build 轮 agent 不能自切 plan）。
 - `py -3 tools/release.py` 应用 `tools/trae-host-evidence.patch`（doctor 矩阵/覆盖提醒、selftest、hook README）并重建产物、同步宿主。
-- Trae 用户在 权限审批 中确认权限模式为“自定义”（`activeProfileId=defaultCustomProfile`）使 `deleteToolApproval: true` 生效。
+- Trae 权限模式：用户选择保持「自动审批」（`activeProfileId=auto_approval`，不切自定义），`DeleteFile` 缺口靠约定禁 DeleteFile + Shell 删除红线 + git 恢复；仅当愿意接受用户删除弹窗时才可选切自定义开启 `deleteToolApproval: true`。可在 `test-man` 等无关键仓库的 plan 轮用临时文件试一次自动审批的 AI 审核是否会对项目内文件询问（未知）。

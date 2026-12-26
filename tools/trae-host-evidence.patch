@@ -1,5 +1,5 @@
 diff --git a/.agov/hook/README.md b/.agov/hook/README.md
-index 52375d5..eb2286f 100644
+index 52375d5..4849692 100644
 --- a/.agov/hook/README.md
 +++ b/.agov/hook/README.md
 @@ -180,16 +180,18 @@ WorkBuddy 事件没有 `turn_id`，授权按会话级绑定（`workbuddy:<sid>`
@@ -18,7 +18,7 @@ index 52375d5..eb2286f 100644
 -| `DeferExecuteTool` | 未测 | plan/build 都按委托类放行；内部工具是否触发 hook 需宿主兜底 |
 -| `Schedule` | 是 | 仅 `action=get/list` 在 plan 放行；`create/update/pause/resume/delete/trigger` 仅 build |
 +| `Read` / `Grep` / `Glob` / `Write` / `Edit` / `Shell` | 是 | 按规则放行或拒绝；Shell 在审计中记作 `RunCommand`（payload 另有 `llm_tool_name: Shell`） |
-+| `DeleteFile` | **否** | plan 下也可删除文件，**删除红线与 plan 写保护存在绕过缺口**；3.4.44 实测删除成功且无审计；`activeProfileId=auto_approval` 时 `deleteToolApproval` 不生效（无审批弹窗） |
++| `DeleteFile` | **否** | plan 下也可删除文件，**删除红线与 plan 写保护存在绕过缺口**；3.4.44 实测删除成功且无审计；`activeProfileId=auto_approval`（自动审批）时 `deleteToolApproval` 不生效（无审批弹窗）——保持自动审批靠约定禁 DeleteFile + Shell 删除红线 + git 恢复，仅愿意接受用户弹窗时才切自定义 |
 +| `TodoWrite` / `ToolSearch` | **否** | 只改待办/工具发现，不碰文件系统；3.4.44 实测无 PreToolUse 日志与审计 |
 +| `Agent`/`subagent` | 否（外层）/ 是（子代理内部） | 外层 `Agent` 调用不触发（实测无日志/审计）；子代理内部工具触发 PreToolUse，`session_id`/`agent_id`/`agent_type` 与父会话相同（`solo_agent`）、无 `parent_session_id`，沿用父 session 槽继承模式（无独立子槽；未覆盖宿主的内部写靠宿主沙箱/审批兜底） |
 +| `DeferExecuteTool` | **否**（3.4.44 实测） | plan/build 都按委托类放行；内部工具是否触发 hook 需宿主兜底 |
@@ -38,20 +38,21 @@ index 52375d5..eb2286f 100644
  |---|---|
  | `modes/s-<hash>.json` | 每个会话一个槽：`{mode, msg_sha, session_id, ts, host_prompt, authorized_download}` |
 diff --git a/.agov/hook/doctor.py b/.agov/hook/doctor.py
-index 6040769..274b5b5 100644
+index 6040769..9d47dd9 100644
 --- a/.agov/hook/doctor.py
 +++ b/.agov/hook/doctor.py
-@@ -27,7 +27,8 @@ import trigger_digest as TD
+@@ -27,7 +27,9 @@ import trigger_digest as TD
  AGENTS_MAX_CHARS = 8000
  HOST_COVERAGE_NOTES = (
      (".trae/hooks.json",
 -     "Trae：DeleteFile 不触发 PreToolUse（删除红线与 plan 写保护需宿主权限审批兜底）；"
-+     "Trae：DeleteFile/TodoWrite/ToolSearch/DeferExecuteTool/Agent 不触发 PreToolUse（删除红线与 plan 写保护需宿主权限审批兜底；"
-+     "auto_approval 下 deleteToolApproval 不生效，需切自定义权限模式）；"
++     "Trae：DeleteFile/TodoWrite/ToolSearch/DeferExecuteTool/Agent 不触发 PreToolUse（删除红线与 plan 写保护无 hook 兜底："
++     "自动审批下 deleteToolApproval 不生效，默认保持自动审批时靠约定禁 DeleteFile + Shell 红线 + git 恢复，"
++     "或切自定义启用用户删除弹窗）；"
       "当前模板只有 UserPromptSubmit/PreToolUse，缺 SubagentStart/PostToolUse；"
       "接入后按 .agov/hook/README.md「宿主工具覆盖检查」逐项探针"),
      (".codex/hooks.json",
-@@ -269,7 +270,7 @@ MULTIAGENT_MATRIX = (
+@@ -269,7 +271,7 @@ MULTIAGENT_MATRIX = (
      ("pi", "已实测", "env AGENT_GOVERNANCE_SESSION_ID → parent_session_id → delegated 槽"),
      ("codex", "待探针", "存在 SubagentStart 事件；父会话/子代理标识字段未知"),
      ("workbuddy", "已实测", "子代理工具调用触发 PreToolUse 并沿用父 session 槽（继承父模式，无独立子槽）；事件无 parent_session_id/agent_id 字段，模板未订阅 SubagentStart"),
