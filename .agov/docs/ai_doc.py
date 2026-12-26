@@ -56,6 +56,13 @@ PREFIX = {"decision": "D", "todo": "T", "spec": "S",
           "manual": "M", "draft": "R", "archive": "A"}
 KIND_BY_PREFIX = {v: k for k, v in PREFIX.items()}
 STATUS = list(SM.STATUS_ORDER)
+READINESS = list(SM.READINESS_ORDER)
+LOCK_TIMEOUT = 15.0                 # 秒；写锁等待上限，超时给中文提示
+TODO_WARN_ITEMS = 8                 # 待办过载告警：列表子项数阈值
+TODO_WARN_CHARS = 1500              # 待办过载告警：正文总字数阈值
+PATH_TOKEN_RE = re.compile(
+    r"(?<![A-Za-z0-9_.\-/\\])([A-Za-z0-9_.\-]+(?:[\\/][A-Za-z0-9_.\-\u4e00-\u9fff]+)+[\\/]?)")
+FENCED_BLOCK_RE = re.compile(r"```.*?```|~~~.*?~~~", re.S)
 REQUIRED = {
     "decision": ["背景", "决策"],
     "todo": ["目标", "验收"],
@@ -78,7 +85,8 @@ CREATE TABLE IF NOT EXISTS doc (
   supersedes TEXT,
   deleted_at TEXT,
   anchor TEXT,
-  verify TEXT
+  verify TEXT,
+  readiness TEXT
 );
 """
 
@@ -123,7 +131,7 @@ PUBLISH_RECORD = ".snapshot.json"
 DELIVERY_STAGES = {"preview": "已出样", "isolated": "已隔离保存", "saved": "正式已保存"}
 COLUMNS = {
     "doc": ["id", "kind", "title", "status", "seq", "created", "updated", "supersedes",
-            "deleted_at", "anchor", "verify"],
+            "deleted_at", "anchor", "verify", "readiness"],
     "section": ["doc_id", "seq", "kind", "heading", "body"],
     "link": ["from_id", "to_id", "rel", "origin"],
     "rev": ["doc_id", "rev", "ts", "op", "payload"],
@@ -150,12 +158,14 @@ def connect(read_only: bool = False) -> sqlite3.Connection:
     if read_only:
         if not DB.exists():
             raise FileNotFoundError(str(DB))
-        conn = sqlite3.connect("%s?mode=ro" % DB.as_uri(), uri=True)
+        conn = sqlite3.connect("%s?mode=ro" % DB.as_uri(), uri=True, timeout=LOCK_TIMEOUT)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout=%d" % int(LOCK_TIMEOUT * 1000))
         return conn
     DOCS.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(DB)
+    conn = sqlite3.connect(DB, timeout=LOCK_TIMEOUT)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=%d" % int(LOCK_TIMEOUT * 1000))
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(DDL)
     migrate(conn)
@@ -177,8 +187,9 @@ def open_read_conn(args) -> sqlite3.Connection:
 
 def open_publish_conn() -> sqlite3.Connection:
     """用现有 DB 的写锁串行化发布，锁定后才读取输入，不触发迁移。"""
-    conn = sqlite3.connect("%s?mode=rw" % DB.as_uri(), uri=True)
+    conn = sqlite3.connect("%s?mode=rw" % DB.as_uri(), uri=True, timeout=LOCK_TIMEOUT)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=%d" % int(LOCK_TIMEOUT * 1000))
     return conn
 
 
@@ -187,12 +198,21 @@ def _no_db() -> int:
     return 2
 
 
+def locked_error(exc) -> str:
+    """写锁冲突的统一中文提示；非锁错误返回空串由调用方原样处理。"""
+    text = str(exc).lower()
+    if "locked" in text or "busy" in text:
+        return ("文档库正被其他进程占用（写锁等待 %g 秒超时）：请稍后重试，"
+                "或检查是否有其他 agent 正在写 docs.db" % LOCK_TIMEOUT)
+    return ""
+
+
 def migrate(conn) -> None:
     """老库补列与状态模型迁移：不丢数据，可重复执行。"""
     conn.execute("BEGIN IMMEDIATE")
     try:
         cols = {r[1] for r in conn.execute("PRAGMA table_info(doc)")}
-        for name in ("anchor", "verify"):
+        for name in ("anchor", "verify", "readiness"):
             if name not in cols:
                 conn.execute("ALTER TABLE doc ADD COLUMN %s TEXT" % name)
         if "origin" not in {r[1] for r in conn.execute("PRAGMA table_info(link)")}:
@@ -380,10 +400,16 @@ def dump_body(conn) -> list:
               "rev": "doc_id,rev"}
     for t in TABLES:
         cols = COLUMNS[t]
-        names = cols
-        if t == "link" and "origin" not in {r[1] for r in conn.execute("PRAGMA table_info(link)")}:
-            names = [*cols[:-1], "'manual'"]
-        sql = "SELECT %s FROM %s ORDER BY %s" % (",".join(names), t, orders[t])
+        present = {r[1] for r in conn.execute("PRAGMA table_info(%s)" % t)}
+        exprs = []
+        for col in cols:
+            if t == "link" and col == "origin" and col not in present:
+                exprs.append("'manual'")
+            elif col in present:
+                exprs.append(col)
+            else:
+                exprs.append("NULL")        # 老库缺新列：按空值导出，避免只读校验崩溃
+        sql = "SELECT %s FROM %s ORDER BY %s" % (",".join(exprs), t, orders[t])
         for r in conn.execute(sql).fetchall():
             vals = ",".join(sql_lit(r[i]) for i in range(len(cols)))
             lines.append("INSERT INTO %s(%s) VALUES(%s);" % (t, ",".join(cols), vals))
@@ -427,6 +453,8 @@ def normalize_id(doc_id: str) -> str:
 def render_md(doc: dict, sections: list, links: list) -> str:
     out = ["# %s %s" % (doc["id"], doc["title"]), ""]
     out.append("- 状态：%s" % doc["status"])
+    if doc.get("readiness"):
+        out.append("- 就绪度：%s" % doc["readiness"])
     out.append("- 创建：%s" % doc["created"])
     out.append("- 更新：%s" % doc["updated"])
     if doc.get("supersedes"):
@@ -569,11 +597,31 @@ def _related_pending(items, task, path, doc_ids):
     return out
 
 
+def table_columns(conn, table: str = "doc") -> set:
+    """读取表列名；老库缺新列时供只读命令降级，不触发写迁移。"""
+    try:
+        return {r[1] for r in conn.execute("PRAGMA table_info(%s)" % table)}
+    except sqlite3.Error:
+        return set()
+
+
 def brief_data(conn, days: int = 7, limit: int = 8) -> dict:
     """会话启动视图的数据（brief 与 export/00-索引.md 共用的派生逻辑）。"""
-    docs = rows(conn, "SELECT id,kind,title,status,updated,created FROM doc ORDER BY id")
+    ready_col = "readiness" if "readiness" in table_columns(conn) else "NULL AS readiness"
+    docs = rows(conn, "SELECT id,kind,title,status,updated,created,%s FROM doc ORDER BY id"
+                % ready_col)
     todos = [d for d in docs if d["kind"] == "todo" and d["status"] == "待办"]
-    todos.sort(key=lambda d: (d.get("updated") or "", d["id"]))
+    order = {value: i for i, value in enumerate(READINESS)}
+    todos.sort(key=lambda d: (order.get(d.get("readiness"), len(READINESS)),
+                              d.get("updated") or "", d["id"]))
+    readiness_counts = {}
+    for value in READINESS:
+        count = sum(1 for d in todos if d.get("readiness") == value)
+        if count:
+            readiness_counts[value] = count
+    unlabeled = sum(1 for d in todos if not d.get("readiness"))
+    if unlabeled:
+        readiness_counts["未标注"] = unlabeled
     stats = compute_stats(docs)
     held = stats["held"]
     cutoff = (date.today() - timedelta(days=days)).isoformat()
@@ -586,23 +634,27 @@ def brief_data(conn, days: int = 7, limit: int = 8) -> dict:
         k = d["kind"]
         counts[k] = counts.get(k, 0) + 1
         latest.setdefault(k, d["id"])
+    shown = todos[:limit] if limit else todos
     todo_items = [{"id": d["id"], "status": d["status"], "updated": d["updated"],
-                   "title": d["title"], "age_days": _age_days(d["updated"])}
-                  for d in todos[:limit]]
+                   "title": d["title"], "readiness": d.get("readiness") or "",
+                   "age_days": _age_days(d["updated"])}
+                  for d in shown]
     recent_docs = [{"id": d["id"], "kind": d["kind"], "status": d["status"],
                     "updated": d["updated"], "title": d["title"]}
-                   for d in recent[:limit]]
+                   for d in (recent[:limit] if limit else recent)]
     pending_items, pending_error = read_pending()
     return {
         "date": today(),
         "project": ROOT.name,
         "todos": todo_items,
         "todos_total": len(todos),
+        "readiness_counts": readiness_counts,
         "held": held,
         "held_all": stats["held_all"],
         "completed": stats["completed"],
         "pending": pending_items,
         "pending_error": pending_error,
+        "derived": derived_issues(conn),
         "recent": {"days": days, "counts": counts, "latest": latest,
                    "docs": recent_docs},
         "next_steps": [
@@ -617,16 +669,32 @@ def render_brief(data: dict) -> str:
     def todo_text(t):
         age = t.get("age_days", -1)
         tag = "%s,%dd" % (t["updated"], age) if age >= 0 else str(t["updated"])
-        return "%s(%s) %s" % (t["id"], tag, t["title"])
+        ready = ("[%s]" % t["readiness"]) if t.get("readiness") else ""
+        return "%s(%s)%s %s" % (t["id"], tag, ready, t["title"])
 
     lines = ["[.agov/docs] %s %s（只读 brief）" % (data["project"], data["date"])]
     todos = data["todos"]
     if todos:
-        more = "；…等 %d 条" % data["todos_total"] if data["todos_total"] > len(todos) else ""
+        more = ("；…等 %d 条（--limit N 可调或 --all 全量）" % data["todos_total"]
+                if data["todos_total"] > len(todos) else "")
         lines.append("待办 %d：%s%s" % (
             data["todos_total"], "；".join(todo_text(t) for t in todos), more))
     else:
         lines.append("待办 0")
+    readiness_counts = data.get("readiness_counts") or {}
+    if readiness_counts:
+        lines.append("就绪度：" + "、".join(
+            "%s %d" % (key, value) for key, value in readiness_counts.items()))
+    derived = data.get("derived") or []
+    if derived:
+        parts = []
+        for item in derived:
+            if item.get("error"):
+                parts.append("%s 无法核对（%s）" % (item["label"], item["error"]))
+            else:
+                parts.append("%s %d 个文件过期（运行 py -3 .agov/docs/%s）"
+                             % (item["label"], item["count"], item["command"]))
+        lines.append("派生过期：" + "；".join(parts))
     held_all = data.get("held_all", data["held"])
     if held_all != data["held"]:
         lines.append("搁置 %d（其中待办 %d，仅计数）" % (held_all, data["held"]))
@@ -755,6 +823,7 @@ def view_data_from_records(docs, section_rows, links, rev_rows) -> dict:
             "created": doc["created"], "updated": doc["updated"],
             "supersedes": doc.get("supersedes"), "deleted_at": doc.get("deleted_at"),
             "anchor": doc.get("anchor") or "", "verify": doc.get("verify") or "",
+            "readiness": doc.get("readiness") or "",
             "sections": sections.get(doc["id"], []),
             **relations[doc["id"]],
             "revs": revs.get(doc["id"], []),
@@ -1075,6 +1144,40 @@ def publication_issues(directory, bundle, files):
     return differences, record
 
 
+def derived_differences(conn) -> list:
+    """检查已启用的 export 与 .agov/view 派生目录；供 check(R13) 与 brief 提示共用。"""
+    export_dir, preview_dir = DOCS / "export", ROOT / ".agov" / "view"
+    targets = [(export_dir, "", reading_files, "ai_doc.py export", "正式导出（export）"),
+               (preview_dir, ".agov/view/", preview_files,
+                "ai_doc.py export --view --out .agov/view", "本地预览（.agov/view）")]
+    entries, bundle = [], None
+    for directory, prefix, renderer, command, label in targets:
+        if not directory.is_dir():
+            continue
+        entry = {"label": label, "prefix": prefix, "command": command,
+                 "differences": [], "error": ""}
+        try:
+            if bundle is None:
+                bundle = view_bundle(conn)
+            files = dict(renderer(conn, bundle))
+            differences, _record = publication_issues(directory, bundle, files)
+            entry["differences"] = differences
+        except (OSError, ValueError, ImportError) as exc:
+            entry["error"] = str(exc)
+        entries.append(entry)
+    return entries
+
+
+def derived_issues(conn) -> list:
+    """brief 用的派生过期摘要：只保留有差异或无法核对的目录。"""
+    out = []
+    for entry in derived_differences(conn):
+        if entry["differences"] or entry["error"]:
+            out.append({"label": entry["label"], "count": len(entry["differences"]),
+                        "command": entry["command"], "error": entry["error"]})
+    return out
+
+
 def publish(directory, bundle, files) -> None:
     """记录写入开始，逐文件原子替换，完整后才确认该目标。"""
     directory = Path(directory).resolve()
@@ -1210,8 +1313,21 @@ def check_status(kind: str, status: str) -> str:
     return ""
 
 
+def check_readiness(kind: str, value) -> str:
+    """校验待办就绪度；空值表示未标注。返回错误文案，空串表示合法。"""
+    value = (value or "").strip()
+    if not value:
+        return ""
+    if not SM.readiness_allowed(kind):
+        return "就绪度仅适用于待办（todo）：%s" % kind
+    if not SM.is_allowed_readiness(value):
+        return "非法就绪度：%s（可选：%s）" % (value, "/".join(READINESS))
+    return ""
+
+
 def create_doc(conn, kind: str, title: str, status: str = None,
-               sections=None, anchor: str = None, verify: str = None) -> str:
+               sections=None, anchor: str = None, verify: str = None,
+               readiness: str = None) -> str:
     """在已有连接上新建条目（编号分配 + 必填段占位 + 给定段 + 单条 create rev）。"""
     prefix = PREFIX[kind]
     seq = conn.execute("SELECT COALESCE(MAX(seq),0)+1 FROM doc WHERE id LIKE ?",
@@ -1220,8 +1336,9 @@ def create_doc(conn, kind: str, title: str, status: str = None,
     d = today()
     status = status or SM.default_status(kind)
     conn.execute(
-        "INSERT INTO doc(id,kind,title,status,seq,created,updated) VALUES(?,?,?,?,?,?,?)",
-        (doc_id, kind, title, status, seq, d, d))
+        "INSERT INTO doc(id,kind,title,status,seq,created,updated,readiness) "
+        "VALUES(?,?,?,?,?,?,?,?)",
+        (doc_id, kind, title, status, seq, d, d, (readiness or "").strip() or None))
     provided = dict(sections or [])
     ordered = [(name, provided.get(name, PLACEHOLDER)) for name in REQUIRED[kind]]
     ordered += [(name, body) for name, body in (sections or [])
@@ -1230,6 +1347,8 @@ def create_doc(conn, kind: str, title: str, status: str = None,
         conn.execute("INSERT INTO section(doc_id,seq,kind,heading,body) VALUES(?,?,?,?,?)",
                      (doc_id, i, name, name, body))
     payload = {"title": title, "kind": kind, "status": status}
+    if readiness:
+        payload["readiness"] = readiness
     if sections:
         payload["sections"] = [name for name, _ in sections]
     add_rev(conn, doc_id, "create", payload)
@@ -1256,10 +1375,15 @@ def cmd_new(args) -> int:
     if err:
         print(err, file=sys.stderr)
         return 2
+    readiness = (getattr(args, "readiness", None) or "").strip() or None
+    err = check_readiness(args.kind, readiness)
+    if err:
+        print(err, file=sys.stderr)
+        return 2
     with closing(connect()) as conn:
         doc_id = create_doc(conn, args.kind, args.title, status=status,
-                            sections=sections, anchor=args.anchor,
-                            verify=args.verify)
+                            sections=sections, anchor=args.anchor, verify=args.verify,
+                            readiness=readiness)
         sync_mentions(conn)
         conn.commit()
         if not args.no_dump:
@@ -1537,18 +1661,34 @@ def parse_section_renames(items) -> list:
     return out
 
 
+def parse_replace_args(items) -> list:
+    """解析 --replace 旧文本=新文本（可重复）：返回 [(旧, 新)]，非法输入抛 ValueError。"""
+    out = []
+    for raw in items or []:
+        text = str(raw or "")
+        if "=" not in text:
+            raise ValueError("--replace 需为 旧文本=新文本：%s" % text[:80])
+        old, new = text.split("=", 1)
+        if not old:
+            raise ValueError("--replace 旧文本不能为空：%s" % text[:80])
+        out.append((old, new))
+    return out
+
+
 def cmd_edit(args) -> int:
     """编辑章节：默认只更新已有章节；新建必须 --create（或 --after/--before 隐含）；
     --rename-section/--delete-section 批量重命名或删除章节（不能与正文编辑参数同用）。"""
     renames_raw = getattr(args, "rename_section", None) or []
     deletes_raw = getattr(args, "delete_section", None) or []
+    replaces_raw = getattr(args, "replace", None) or []
     section = getattr(args, "section", None)
     if renames_raw or deletes_raw:
         if section or getattr(args, "text", None) or getattr(args, "from_file", None) \
                 or getattr(args, "create", False) or getattr(args, "append", False) \
-                or getattr(args, "after", None) or getattr(args, "before", None):
+                or getattr(args, "after", None) or getattr(args, "before", None) \
+                or replaces_raw:
             print("--rename-section/--delete-section 不能与 --section/--text/--from-file/"
-                  "--create/--append/--after/--before 同用", file=sys.stderr)
+                  "--create/--append/--after/--before/--replace 同用", file=sys.stderr)
             return 2
         try:
             renames = parse_section_renames(renames_raw)
@@ -1622,6 +1762,59 @@ def cmd_edit(args) -> int:
                     print("已重命名 %s / %s -> %s" % (doc["id"], old, new))
                 else:
                     print("已删除 %s / %s" % (doc["id"], old))
+            return 0
+    if replaces_raw:
+        if not section:
+            print("--replace 需要 --section 指定章节", file=sys.stderr)
+            return 2
+        if getattr(args, "text", None) or getattr(args, "from_file", None) \
+                or getattr(args, "create", False) or getattr(args, "append", False) \
+                or getattr(args, "after", None) or getattr(args, "before", None):
+            print("--replace 不能与 --text/--from-file/--create/--append/--after/--before 同用",
+                  file=sys.stderr)
+            return 2
+        try:
+            replaces = parse_replace_args(replaces_raw)
+        except ValueError as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
+        with closing(connect()) as conn:
+            doc, sections, _ = load_doc(conn, args.id)
+            if not doc:
+                print("编号不存在: %s" % args.id, file=sys.stderr)
+                return 2
+            target = next((s for s in sections
+                           if (s.get("heading") or s["kind"]) == section), None)
+            if target is None:
+                print("章节不存在：%s" % section, file=sys.stderr)
+                return 2
+            new_body = target["body"]
+            for old, new in replaces:
+                count = new_body.count(old)
+                if count == 0:
+                    print("未找到要替换的文本：%s" % old[:80], file=sys.stderr)
+                    return 2
+                if count > 1:
+                    print("替换文本出现 %d 次（需唯一匹配）：%s" % (count, old[:80]),
+                          file=sys.stderr)
+                    return 2
+                new_body = new_body.replace(old, new, 1)
+            if new_body == target["body"]:
+                print("未变更")
+                return 0
+            conn.execute("UPDATE section SET body=? WHERE doc_id=? AND seq=?",
+                         (new_body, doc["id"], target["seq"]))
+            conn.execute("UPDATE doc SET updated=? WHERE id=?", (today(), doc["id"]))
+            add_rev(conn, doc["id"], "update",
+                    {"section": section, "replaced": [[a, b] for a, b in replaces],
+                     "body": new_body})
+            sync_mentions(conn)
+            conn.commit()
+            if not args.no_dump:
+                sync_derivatives(conn, include_dump=True)
+            else:
+                skipped_sync_hint()
+            print("已替换 %s / %s（%d 处）" % (doc["id"], section, len(replaces)))
             return 0
     if not section:
         print("缺少 --section（或用 --rename-section/--delete-section）",
@@ -1728,15 +1921,20 @@ def cmd_edit(args) -> int:
 
 
 def cmd_set(args) -> int:
-    """修改字段；--sync-mentions 可与字段参数组合，先改字段后同步正文提及。"""
-    sync_wanted = bool(getattr(args, "sync_mentions", False))
-    fields = ("status", "supersedes", "title", "anchor", "verify")
+    """修改字段/就绪度/审批记录；默认同步正文提及，--no-sync-mentions 可关闭。"""
+    no_sync = bool(getattr(args, "no_sync_mentions", False))
+    sync_wanted = not no_sync
+    sync_flag = bool(getattr(args, "sync_mentions", False))
+    if no_sync and sync_flag:
+        print("--sync-mentions 与 --no-sync-mentions 只能二选一", file=sys.stderr)
+        return 2
+    fields = ("status", "supersedes", "title", "anchor", "verify", "readiness", "note")
     has_fields = any(getattr(args, name, None) is not None for name in fields)
     if not args.id:
         if has_fields:
             print("缺少文档编号", file=sys.stderr)
             return 2
-        if not sync_wanted:
+        if not sync_wanted or not sync_flag:
             print("缺少文档编号", file=sys.stderr)
             return 2
         if not DB.exists():
@@ -1752,7 +1950,7 @@ def cmd_set(args) -> int:
         print("正文提及已同步")
         return 0
     with closing(connect()) as conn:
-        doc, _, _ = load_doc(conn, args.id)
+        doc, sections, _ = load_doc(conn, args.id)
         if not doc:
             print("编号不存在: %s" % args.id, file=sys.stderr)
             return 2
@@ -1790,17 +1988,51 @@ def cmd_set(args) -> int:
             sets.append("verify=?")
             vals.append(args.verify)
             changes["verify"] = args.verify
-        if not sets and not sync_wanted:
-            print("没有要修改的字段", file=sys.stderr)
-            return 2
+        readiness = getattr(args, "readiness", None)
+        if readiness is not None:
+            value = readiness.strip()
+            err = check_readiness(doc["kind"], value)
+            if err:
+                print(err, file=sys.stderr)
+                return 2
+            sets.append("readiness=?")
+            vals.append(value or None)
+            changes["readiness"] = value
+        note = getattr(args, "note", None)
+        if note is not None:
+            note_text = note.strip()
+            if not note_text:
+                print("--note 内容不能为空", file=sys.stderr)
+                return 2
+            target = next((s for s in sections
+                           if (s.get("heading") or s["kind"]) == "审批记录"), None)
+            line = "- %s：%s" % (today(), note_text)
+            if target:
+                new_body = (target["body"].rstrip() + "\n" + line).strip()
+                conn.execute("UPDATE section SET body=? WHERE doc_id=? AND seq=?",
+                             (new_body, doc["id"], target["seq"]))
+            else:
+                seq = (sections[-1]["seq"] + 1) if sections else 1
+                conn.execute(
+                    "INSERT INTO section(doc_id,seq,kind,heading,body) VALUES(?,?,?,?,?)",
+                    (doc["id"], seq, "审批记录", "审批记录", line))
+            changes["note"] = note_text
+        if not sets and "note" not in changes:
+            if not sync_flag:
+                print("没有要修改的字段", file=sys.stderr)
+                return 2
         if sets:
             sets.append("updated=?")
             vals.append(today())
             vals.append(doc["id"])
             conn.execute("UPDATE doc SET %s WHERE id=?" % ",".join(sets), vals)
-            add_rev(conn, doc["id"], "status", changes)
-        # 按顺序执行：先落字段（及其 rev），再同步正文提及。
-        sync_mentions(conn)
+        elif "note" in changes:
+            conn.execute("UPDATE doc SET updated=? WHERE id=?", (today(), doc["id"]))
+        if sets or "note" in changes:
+            add_rev(conn, doc["id"], "status" if sets else "update", changes)
+        # 默认同步正文提及；--no-sync-mentions 时跳过。
+        if sync_wanted:
+            sync_mentions(conn)
         conn.commit()
         if not args.no_dump:
             sync_derivatives(conn, include_dump=True)
@@ -1964,7 +2196,8 @@ def cmd_search(args) -> int:
 def cmd_list(args) -> int:
     try:
         with closing(open_read_conn(args)) as conn:
-            sql = "SELECT id,kind,title,status,updated FROM doc WHERE 1=1"
+            ready_col = "readiness" if "readiness" in table_columns(conn) else "NULL AS readiness"
+            sql = "SELECT id,kind,title,status,updated,%s FROM doc WHERE 1=1" % ready_col
             params = []
             todo_default = args.kind == "todo" and args.status is None
             if args.kind:
@@ -1976,6 +2209,13 @@ def cmd_list(args) -> int:
             if status:
                 sql += " AND status=?"
                 params.append(status)
+            readiness = getattr(args, "readiness", None)
+            if readiness:
+                if ready_col == "readiness":
+                    sql += " AND readiness=?"
+                    params.append(readiness)
+                else:
+                    sql += " AND 0"
             if args.stale:
                 sql += " AND updated < ?"
                 params.append((date.today() - timedelta(days=args.stale)).isoformat())
@@ -1988,7 +2228,8 @@ def cmd_list(args) -> int:
     except FileNotFoundError:
         return _no_db()
     for d in items:
-        print("%s\t%s\t%s\t%s" % (d["id"], d["status"], d["updated"], d["title"]))
+        tag = ("[%s] " % d["readiness"]) if d.get("readiness") else ""
+        print("%s\t%s\t%s\t%s%s" % (d["id"], d["status"], d["updated"], tag, d["title"]))
     if held is not None:
         print("待办 %d 条；已完成 %d 条、搁置 %d 条（仅计数，不列明细）" % (
             len(items), completed, held))
@@ -2025,6 +2266,30 @@ def anchors(doc):
 def repo_path(value: str) -> str:
     """统一两种分隔符，按当前文件系统规则比较完整路径段。"""
     return os.path.normcase(os.path.normpath(value.replace("\\", "/"))).replace("\\", "/")
+
+
+def strip_fenced_blocks(text: str) -> str:
+    """去掉围栏代码块：其中的示例路径不参与 R18 正文路径告警。"""
+    return FENCED_BLOCK_RE.sub("", text or "")
+
+
+def path_tokens(text: str, *, include_dirs: bool = False) -> list:
+    """提取正文/命令中的仓库相对路径候选（含扩展名的文件；可选目录）。"""
+    out = []
+    for match in PATH_TOKEN_RE.finditer(text or ""):
+        raw = match.group(1).rstrip(".")
+        if not raw or raw.startswith(("http", "www.")) or "://" in raw:
+            continue
+        token = raw.replace("\\", "/")
+        if token.endswith("/"):
+            core = token.rstrip("/")
+            if include_dirs and core and "/" in core:
+                out.append(token)
+            continue
+        last = token.rsplit("/", 1)[-1]
+        if re.search(r"\.[A-Za-z0-9]{1,8}$", last):
+            out.append(token)
+    return out
 
 
 def focus_data(conn, task, path, limit):
@@ -2175,11 +2440,15 @@ def cmd_brief(args) -> int:
     """会话启动视图：只读、可 --json；无库明确报错，不建库。"""
     days = int(getattr(args, "days", 7))
     limit = int(getattr(args, "limit", 8))
-    if days < 0 or limit < 1:
-        print("--days 必须 >= 0，--limit 必须 >= 1", file=sys.stderr)
+    if getattr(args, "all", False):
+        limit = 0
+    if days < 0 or limit < 0:
+        print("--days 必须 >= 0，--limit 必须 >= 0（0 表示全部）", file=sys.stderr)
         return 2
     task, path = getattr(args, "task", None), getattr(args, "path", None)
     focused = task is not None or path is not None
+    if focused and limit == 0:
+        limit = 10 ** 6
     try:
         with closing(open_read_conn(args)) as conn:
             data = (focus_data(conn, task, path, limit) if focused else
@@ -2190,7 +2459,7 @@ def cmd_brief(args) -> int:
     except FileNotFoundError:
         return _no_db()
     except sqlite3.OperationalError as exc:
-        print("读取文档库失败：%s" % exc, file=sys.stderr)
+        print(locked_error(exc) or "读取文档库失败：%s" % exc, file=sys.stderr)
         return 2
     if getattr(args, "json", False):
         print(json.dumps(data, ensure_ascii=False, indent=2))
@@ -2228,9 +2497,13 @@ def cmd_check(args) -> int:
     revs = {r["doc_id"]: r["c"] for r in
             rows(conn, "SELECT doc_id,COUNT(*) c FROM rev GROUP BY doc_id")}
     failures = []
+    warnings = []
 
     def fail(rule, target, detail):
         failures.append({"rule": rule, "target": target, "detail": detail})
+
+    def warn(rule, target, detail):
+        warnings.append({"rule": rule, "target": target, "detail": detail})
 
     _events, invalid_deliveries = delivery_events(rows(
         conn, "SELECT doc_id,rev,op,payload FROM rev WHERE op IN ('delivery','accept-delivery') "
@@ -2264,6 +2537,13 @@ def cmd_check(args) -> int:
                 fail("R4", d["id"], "section 未填写：%s" % need)
         if revs.get(d["id"], 0) < 1:
             fail("R9", d["id"], "缺少 rev 记录")
+        readiness = (d.get("readiness") or "").strip()
+        if readiness:
+            if not SM.readiness_allowed(d["kind"]):
+                fail("R17", d["id"], "就绪度仅适用于待办（todo）：%s" % d["kind"])
+            elif not SM.is_allowed_readiness(readiness):
+                fail("R17", d["id"], "非法就绪度：%s（可选：%s）"
+                     % (readiness, "/".join(READINESS)))
 
     obsolete = {d["id"] for d in docs if d["status"] in SM.HISTORICAL_STATUS}
     live = {d["id"] for d in docs if d["status"] == "生效"}
@@ -2354,27 +2634,51 @@ def cmd_check(args) -> int:
         if missing:
             fail("R11", d["id"], "锚点路径不存在：%s" % ", ".join(missing))
 
-    export_dir, preview_dir = DOCS / "export", ROOT / ".agov" / "view"
-    targets = [(export_dir, "", reading_files, "ai_doc.py export", "正式导出（export）"),
-               (preview_dir, ".agov/view/", preview_files,
-                "ai_doc.py export --view --out .agov/view", "本地预览（.agov/view）")]
-    bundle = None
-    stale_derived = []
-    for directory, prefix, renderer, command, label in targets:
-        if not directory.is_dir():
+    for d in docs:
+        if not scoped(d["id"]) or d["status"] in SM.HISTORICAL_STATUS:
             continue
-        try:
-            if bundle is None:
-                bundle = view_bundle(conn)
-            files = dict(renderer(conn, bundle))
-            differences, _record = publication_issues(directory, bundle, files)
-            for name, detail in differences:
-                fail("R13", prefix + name, "%s：运行 %s" % (detail, command))
-            if differences:
-                stale_derived.append((label, len(differences), command))
-        except (OSError, ValueError, ImportError) as exc:
-            fail("R13", prefix or "export", "无法核对派生物：%s；运行 %s" % (exc, command))
+        if d["kind"] == "todo" and d["status"] in ("已完成", "搁置"):
+            continue
+        missing_paths = []
+        for s in secs.get(d["id"], []):
+            for token in path_tokens(strip_fenced_blocks(s.get("body") or "")):
+                if token in missing_paths:
+                    continue
+                segments = token.rstrip("/").split("/")
+                if ".." in segments or token.startswith("releases/"):
+                    continue
+                # 斜杠并列的简写（如 mode.py/gate.py）不是路径
+                if any(re.search(r"[^./]\.[A-Za-z0-9]{1,8}$", seg) for seg in segments[:-1]):
+                    continue
+                # 补丁是发布期临时产物，历史记录中消失属正常
+                if token.endswith(".patch") or "YYYY" in token:
+                    continue
+                if not (ROOT / token).exists():
+                    missing_paths.append(token)
+        if missing_paths:
+            shown = "、".join(missing_paths[:8])
+            more = " 等 %d 个" % len(missing_paths) if len(missing_paths) > 8 else ""
+            warn("R18", d["id"], "正文路径不存在：%s%s" % (shown, more))
+        if d["kind"] == "todo" and d["status"] == "待办":
+            total_chars = sum(len(s.get("body") or "") for s in secs.get(d["id"], []))
+            items = sum(len(re.findall(r"(?m)^\s*(?:[-*]|\d+[.)])\s+", s.get("body") or ""))
+                        for s in secs.get(d["id"], []))
+            if items >= TODO_WARN_ITEMS or total_chars >= TODO_WARN_CHARS:
+                warn("R19", d["id"], "待办过载：子项 %d / 正文 %d 字（阈值 %d / %d），建议拆分"
+                     % (items, total_chars, TODO_WARN_ITEMS, TODO_WARN_CHARS))
+
+    stale_derived = []
+    for entry in derived_differences(conn):
+        prefix, command, label = entry["prefix"], entry["command"], entry["label"]
+        if entry["error"]:
+            fail("R13", prefix or "export", "无法核对派生物：%s；运行 %s"
+                 % (entry["error"], command))
             stale_derived.append((label, 0, command))
+            continue
+        for name, detail in entry["differences"]:
+            fail("R13", prefix + name, "%s：运行 %s" % (detail, command))
+        if entry["differences"]:
+            stale_derived.append((label, len(entry["differences"]), command))
 
     pending = [d for d in docs if (d.get("verify") or "").strip() and scoped(d["id"])]
     verify_wanted = bool(getattr(args, "verify", False)) and not read_only
@@ -2414,15 +2718,30 @@ def cmd_check(args) -> int:
 
     for f in failures:
         print("FAIL  %-4s %-10s %s" % (f["rule"], f["target"], f["detail"]))
+    for w in warnings:
+        print("WARN  %-4s %-10s %s" % (w["rule"], w["target"], w["detail"]))
     for label, count, command in stale_derived:
         state = ("%d 个派生文件过期或缺失" % count) if count else "无法核对"
         print("派生过期提示：%s %s；重建命令：py -3 .agov/docs/%s" % (label, state, command))
+    if read_only and pending:
+        for d in pending:
+            cmd = (d.get("verify") or "").strip()
+            paths = list(dict.fromkeys(path_tokens(cmd, include_dirs=True)))
+            missing = [p for p in paths if not (ROOT / p).exists()]
+            if missing:
+                print("VERIFY %s: %s（路径缺失：%s）" % (d["id"], cmd, ", ".join(missing)))
+            elif paths:
+                print("VERIFY %s: %s（路径存在：%s）" % (d["id"], cmd, ", ".join(paths)))
+            else:
+                print("VERIFY %s: %s（无路径目标）" % (d["id"], cmd))
     if pending and not verify_wanted:
         if read_only:
             print("未执行 %d 条 verify（--read-only 不执行外部命令；需由人工终端/CI 加 --verify 执行）"
                   % len(pending))
         else:
             print("未执行 %d 条 verify（由人工终端/CI 加 --verify 执行）" % len(pending))
+    if warnings:
+        print("提示：%d 条告警（不阻断，R18 正文路径/R19 待办过载）" % len(warnings))
     if only_doc:
         print("\n%s 单条收尾校验：%d 项不通过" % (only_doc, len(failures)))
     else:
@@ -2580,24 +2899,48 @@ def parse_anchor_maps(items) -> list:
     return out
 
 
+def _remap_path(token: str, ordered: list) -> str:
+    norm = token.replace("\\", "/")
+    trailing = norm.endswith("/")
+    core = norm.rstrip("/")
+    changed = core
+    for old, new in ordered:
+        if core == old:
+            changed = new
+            break
+        if core.startswith(old + "/"):
+            changed = new + core[len(old):]
+            break
+    if trailing:
+        changed += "/"
+    return changed
+
+
 def remap_anchor_value(value: str, maps: list) -> str:
     """按锚点分隔口径替换整段或路径前缀（最长前缀优先），保序去重；返回新锚点串。"""
     ordered = sorted(maps, key=lambda item: len(item[0]), reverse=True)
     parts = anchors({"anchor": value})
     out = []
     for part in parts:
-        norm = part.replace("\\", "/")
-        changed = norm
-        for old, new in ordered:
-            if norm == old:
-                changed = new
-                break
-            if norm.startswith(old + "/"):
-                changed = new + norm[len(old):]
-                break
+        changed = _remap_path(part, ordered)
         if changed not in out:
             out.append(changed)
     return ";".join(out)
+
+
+def remap_body_text(text: str, maps: list) -> str:
+    """替换正文中的路径 token（最长前缀优先）；保留原文其余字符与标点。"""
+    ordered = sorted(maps, key=lambda item: len(item[0]), reverse=True)
+
+    def repl(match):
+        raw = match.group(1)
+        core = raw.rstrip(".")
+        suffix = raw[len(core):]
+        if not core or core.startswith(("http", "www.")) or "://" in core:
+            return raw
+        return _remap_path(core, ordered) + suffix
+
+    return PATH_TOKEN_RE.sub(repl, text or "")
 
 
 def shadowed_map_warnings(maps: list) -> list:
@@ -2655,8 +2998,9 @@ def anchor_fix_suggestion(path: str, candidates: list) -> str:
 
 
 def cmd_remap_anchor(args) -> int:
-    """批量迁移文档锚点路径：--map 可重复；--dry-run 只预览不写库。"""
+    """批量迁移文档锚点路径（--body 同时替换正文路径）：--map 可重复；--dry-run 只预览不写库。"""
     dry = bool(getattr(args, "dry_run", False))
+    body_mode = bool(getattr(args, "body", False))
     if getattr(args, "read_only", False) and not dry:
         print("--read-only remap-anchor 需同时带 --dry-run（只预览不写库）", file=sys.stderr)
         return 2
@@ -2679,7 +3023,7 @@ def cmd_remap_anchor(args) -> int:
         return _no_db()
 
     def scan(conn):
-        changes, missing, mentions = [], [], set()
+        changes, body_changes, missing, mentions = [], [], [], set()
         olds = [old for old, _new in maps]
         for doc in rows(conn, "SELECT id,anchor FROM doc WHERE anchor IS NOT NULL AND anchor<>'' ORDER BY id"):
             new_value = remap_anchor_value(doc["anchor"], maps)
@@ -2688,52 +3032,71 @@ def cmd_remap_anchor(args) -> int:
             for p in anchors({"anchor": new_value}):
                 if not (ROOT / p).exists():
                     missing.append((doc["id"], p))
-        for sec in rows(conn, "SELECT doc_id,body FROM section"):
-            body = (sec["body"] or "").replace("\\", "/")
-            if any(old in body for old in olds):
-                mentions.add(sec["doc_id"])
-        return changes, missing, sorted(mentions)
+        for sec in rows(conn, "SELECT doc_id,seq,heading,kind,body FROM section ORDER BY doc_id,seq"):
+            body = sec["body"] or ""
+            if body_mode:
+                new_body = remap_body_text(body, maps)
+                if new_body != body:
+                    body_changes.append((sec["doc_id"], sec["seq"],
+                                         sec["heading"] or sec["kind"], new_body))
+            else:
+                norm = body.replace("\\", "/")
+                if any(old in norm for old in olds):
+                    mentions.add(sec["doc_id"])
+        return changes, body_changes, missing, sorted(mentions)
 
     if dry:
         for line in shadowed_map_warnings(maps):
             print(line, file=sys.stderr)
         with closing(connect(read_only=True)) as conn:
-            changes, missing, mentions = scan(conn)
+            changes, body_changes, missing, mentions = scan(conn)
         for doc_id, before, after in changes:
             print("将改 %s：%s -> %s" % (doc_id, before, after))
+        for doc_id, _seq, heading, _new_body in body_changes:
+            print("将改 %s / %s 正文路径" % (doc_id, heading))
         candidates = repo_path_candidates() if missing else []
         for doc_id, path in missing:
             tip = anchor_fix_suggestion(path, candidates)
             print("警告：替换后锚点仍不存在：%s %s%s" % (doc_id, path, tip), file=sys.stderr)
         if mentions:
-            print("正文仍提及旧路径的条目（需人工 edit，不自动改正文）：%s" % "、".join(mentions))
-        print("预览：%d 篇文档锚点将变更（--dry-run 未写库）" % len(changes))
+            print("正文仍提及旧路径的条目（需人工 edit 或加 --body，不自动改正文）：%s" % "、".join(mentions))
+        extra = ("、%d 个章节正文" % len(body_changes)) if body_changes else ""
+        print("预览：%d 篇文档锚点将变更%s（--dry-run 未写库）" % (len(changes), extra))
         return 0
 
     for line in shadowed_map_warnings(maps):
         print(line, file=sys.stderr)
     with closing(connect()) as conn:
         conn.execute("BEGIN IMMEDIATE")
-        changes, missing, mentions = scan(conn)
+        changes, body_changes, missing, mentions = scan(conn)
         for doc_id, before, after in changes:
             conn.execute("UPDATE doc SET anchor=?, updated=? WHERE id=?",
                          (after, today(), doc_id))
             add_rev(conn, doc_id, "anchor", {"from": before, "to": after})
             print("已改 %s：%s -> %s" % (doc_id, before, after))
-        if changes:
+        for doc_id, seq, heading, new_body in body_changes:
+            conn.execute("UPDATE section SET body=? WHERE doc_id=? AND seq=?",
+                         (new_body, doc_id, seq))
+            conn.execute("UPDATE doc SET updated=? WHERE id=?", (today(), doc_id))
+            add_rev(conn, doc_id, "update", {"section": heading, "body": new_body})
+            print("已改 %s / %s 正文路径" % (doc_id, heading))
+        if changes or body_changes:
             sync_mentions(conn)
         conn.commit()
-        if changes and not getattr(args, "no_dump", False):
+        if (changes or body_changes) and not getattr(args, "no_dump", False):
             sync_derivatives(conn, include_dump=True)
-        elif changes:
+        elif changes or body_changes:
             skipped_sync_hint()
     candidates = repo_path_candidates() if missing else []
     for doc_id, path in missing:
         tip = anchor_fix_suggestion(path, candidates)
         print("警告：替换后锚点仍不存在：%s %s%s" % (doc_id, path, tip), file=sys.stderr)
     if mentions:
-        print("正文仍提及旧路径的条目（需人工 edit，不自动改正文）：%s" % "、".join(mentions))
-    if changes:
+        print("正文仍提及旧路径的条目（需人工 edit 或加 --body，不自动改正文）：%s" % "、".join(mentions))
+    if body_changes:
+        print("已迁移 %d 篇文档的锚点、%d 个章节正文（映射 %d 条）"
+              % (len(changes), len(body_changes), len(maps)))
+    elif changes:
         print("已迁移 %d 篇文档的锚点（映射 %d 条）" % (len(changes), len(maps)))
     else:
         print("没有锚点命中映射（未修改）")
@@ -2821,6 +3184,8 @@ def build_parser() -> argparse.ArgumentParser:
                    help="章节正文 名称=路径（可重复；从 UTF-8 文件读正文）")
     n.add_argument("--anchor", default=None, help="关联的代码路径，多个用分号分隔")
     n.add_argument("--verify", default=None, help="校验这条结论是否仍成立的命令")
+    n.add_argument("--readiness", default=None,
+                   help="待办就绪度（仅 todo）：%s" % "/".join(READINESS))
     n.add_argument("--no-dump", action="store_true")
     n.set_defaults(func=cmd_new)
 
@@ -2851,18 +3216,26 @@ def build_parser() -> argparse.ArgumentParser:
                    help="重命名章节标题（可重复；不能与 --section 同用）")
     e.add_argument("--delete-section", action="append", default=None, metavar="名称",
                    help="删除章节（可重复；必填章节不可删）")
+    e.add_argument("--replace", action="append", default=None, metavar="旧文本=新文本",
+                   help="在指定章节正文内做唯一匹配替换（可重复；需配合 --section）")
     e.add_argument("--no-dump", action="store_true")
     e.set_defaults(func=cmd_edit)
 
-    s = add("set", help="改状态/替代关系/标题/锚点")
+    s = add("set", help="改状态/替代关系/标题/锚点/就绪度/审批记录")
     s.add_argument("id", nargs="?")
     s.add_argument("--sync-mentions", action="store_true",
-                   help="同步全部正文提及和 dump（可与字段参数组合，先改字段后同步）")
+                   help="兼容旧参数：默认已同步正文提及，保留不报错")
+    s.add_argument("--no-sync-mentions", action="store_true",
+                   help="本次修改不自动同步正文提及（默认同步）")
     s.add_argument("--status", default=None)
     s.add_argument("--supersedes", default=None)
     s.add_argument("--title", default=None)
     s.add_argument("--anchor", default=None)
     s.add_argument("--verify", default=None)
+    s.add_argument("--readiness", default=None,
+                   help="待办就绪度（仅 todo）：%s；传空串清除" % "/".join(READINESS))
+    s.add_argument("--note", default=None,
+                   help="追加带日期的审批记录到「审批记录」章节")
     s.add_argument("--no-dump", action="store_true")
     s.set_defaults(func=cmd_set)
 
@@ -2901,6 +3274,8 @@ def build_parser() -> argparse.ArgumentParser:
     ls.add_argument("--status", default=None, choices=STATUS,
                     help="默认：--kind todo 时只列「待办」")
     ls.add_argument("--stale", type=int, default=None, help="超过 N 天未更新")
+    ls.add_argument("--readiness", default=None, choices=READINESS,
+                    help="按待办就绪度过滤")
     ls.set_defaults(func=cmd_list)
 
     gr = add("graph", help="查看引用与替代链")
@@ -2912,7 +3287,9 @@ def build_parser() -> argparse.ArgumentParser:
     focus.add_argument("--task", help="空格分隔关键词，匹配标题、锚点或正文")
     focus.add_argument("--path", help="按仓库相对路径查询锚点与一跳关联")
     br.add_argument("--days", type=int, default=7, help="近期更新窗口天数（默认 7）")
-    br.add_argument("--limit", type=int, default=8, help="列表最多显示条数（默认 8）")
+    br.add_argument("--limit", type=int, default=8,
+                    help="列表最多显示条数（默认 8；0 表示全部）")
+    br.add_argument("--all", action="store_true", help="列出全部待办（等价 --limit 0）")
     br.add_argument("--json", action="store_true", help="结构化输出")
     br.set_defaults(func=cmd_brief)
 
@@ -2944,10 +3321,12 @@ def build_parser() -> argparse.ArgumentParser:
     sy.add_argument("--quiet", action="store_true", help="减少输出：成功时不打印刷新/提示信息")
     sy.set_defaults(func=cmd_sync)
 
-    ra = add("remap-anchor", help="批量迁移文档锚点路径（--map 旧=新 可重复）")
+    ra = add("remap-anchor", help="批量迁移文档锚点路径（--map 旧=新 可重复；--body 同时改正文）")
     ra.add_argument("--map", action="append", default=[], metavar="旧=新",
                     help="整段或路径前缀替换，可重复")
     ra.add_argument("--map-file", default=None, help="映射文件：每行一个 旧=新（# 开头为注释）")
+    ra.add_argument("--body", action="store_true",
+                    help="同时替换章节正文中的路径 token（默认只改锚点）")
     ra.add_argument("--dry-run", action="store_true", help="只预览命中，不写库")
     ra.add_argument("--no-dump", action="store_true")
     ra.set_defaults(func=cmd_remap_anchor)
@@ -2959,8 +3338,8 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def main() -> int:
-    args = build_parser().parse_args()
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
     if getattr(args, "read_only", False):
         if args.cmd not in RO_CMDS:
             print("--read-only 只支持：%s" % "/".join(sorted(RO_CMDS)), file=sys.stderr)
@@ -2968,7 +3347,14 @@ def main() -> int:
         if not DB.exists() and not (args.cmd == "search" and args.scope != "docs"):
             print("数据库不存在：%s（只读模式不建库）" % DB, file=sys.stderr)
             return 2
-    return args.func(args)
+    try:
+        return args.func(args)
+    except sqlite3.OperationalError as exc:
+        message = locked_error(exc)
+        if not message:
+            raise
+        print(message, file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

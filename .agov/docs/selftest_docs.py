@@ -2182,6 +2182,330 @@ def _():
     reset_export()
 
 
+@case("47 待办就绪度 readiness：new/set/list/brief/docs.json 与 R17")
+def _():
+    reset_export()
+    seed()
+    def set_doc(ident, **kw):
+        base = dict(id=ident, status=None, supersedes=None, title=None, anchor=None,
+                    verify=None, readiness=None, note=None, sync_mentions=False,
+                    no_sync_mentions=False, no_dump=True)
+        base.update(kw)
+        return run(A.cmd_set, **base)
+    # 非 todo 不允许就绪度
+    code, out = set_doc("D-001", readiness="可做")
+    eq(code, 2, out)
+    code, out = run(A.cmd_new, kind="todo", title="任务一", status=None, section=None,
+                    anchor=None, verify=None, readiness="可做", no_dump=True)
+    eq(code, 0, out)
+    t1 = out.strip()
+    code, out = run(A.cmd_new, kind="todo", title="任务二", status=None, section=None,
+                    anchor=None, verify=None, readiness="随便", no_dump=True)
+    eq(code, 2, out)
+    code, out = run(A.cmd_new, kind="todo", title="任务三", status=None, section=None,
+                    anchor=None, verify=None, readiness=None, no_dump=True)
+    eq(code, 0, out)
+    t2 = out.strip()
+    code, out = set_doc(t1, readiness="进行中")
+    eq(code, 0, out)
+    if '"mentions_synced": true' not in out:
+        raise AssertionError("set 默认应同步 mentions：%s" % out)
+    with contextlib.closing(A.connect()) as conn:
+        eq(A.one(conn, "SELECT readiness FROM doc WHERE id=?", (t1,))["readiness"],
+           "进行中", "readiness 写入")
+        A.dump_db(conn)
+    code, out = run(A.cmd_list, kind="todo", status=None, stale=None, readiness="进行中")
+    eq(code, 0, out)
+    if t1 not in out or "[进行中]" not in out:
+        raise AssertionError("list --readiness 应命中并展示：%s" % out)
+    code, out = run(A.cmd_list, kind="todo", status=None, stale=None, readiness="可做")
+    eq(code, 0, out)
+    if t1 in out or t2 in out:
+        raise AssertionError("list --readiness 不应命中其他就绪度：%s" % out)
+    code, out = run(A.cmd_brief, days=7, limit=8, json=True, read_only=True, all=False)
+    eq(code, 0, out)
+    data = json.loads(out)
+    eq(data["readiness_counts"].get("进行中"), 1, "brief 就绪度计数")
+    eq(data["readiness_counts"].get("未标注"), 1, "brief 未标注计数")
+    eq([t["id"] for t in data["todos"]], [t1, t2], "brief 按就绪度排序（有值在前）")
+    code, out = run(A.cmd_brief, days=7, limit=8, json=False, read_only=True, all=False)
+    if "就绪度：进行中 1、未标注 1" not in out:
+        raise AssertionError("brief 应展示就绪度计数：%s" % out)
+    # docs.json 同步 readiness
+    eq(run(A.cmd_export, view=False, out=None)[0], 0)
+    exported = json.loads((TMP / "export" / A.VIEW_JSON).read_text(encoding="utf-8"))
+    item = next(d for d in exported["docs"] if d["id"] == t1)
+    eq(item["readiness"], "进行中", "docs.json readiness")
+    if "进行中" not in exported["status_model"].get("readiness", []):
+        raise AssertionError("status_model 缺 readiness 元数据")
+    # R17 非法值
+    with contextlib.closing(A.connect()) as conn:
+        conn.execute("UPDATE doc SET readiness='乱写' WHERE id=?", (t1,))
+        conn.commit()
+        A.dump_db(conn)
+    code, out = run(A.cmd_check, read_only=True)
+    eq(code, 2, out)
+    if "R17" not in out or "非法就绪度" not in out:
+        raise AssertionError("R17 应拦截非法就绪度：%s" % out)
+    reset_export()
+
+
+@case("48 edit --replace 唯一匹配替换、冲突与边界拒绝")
+def _():
+    reset_export()
+    seed()
+    code, out = run(A.cmd_edit, id="D-001", section="决策", text="第一行 旧值\n第二行 重复\n第三行 重复",
+                    from_file=None, after=None, before=None, create=False, append=False,
+                    replace=None, no_dump=True)
+    eq(code, 0, out)
+    def edit_replace(*reps, **kw):
+        base = dict(id="D-001", section="决策", text=None, from_file=None, after=None,
+                    before=None, create=False, append=False, replace=list(reps), no_dump=True)
+        base.update(kw)
+        return run(A.cmd_edit, **base)
+    code, out = edit_replace("旧值=新值")
+    eq(code, 0, out)
+    with contextlib.closing(A.connect()) as conn:
+        body = A.one(conn, "SELECT body FROM section WHERE doc_id='D-001' AND heading='决策'")["body"]
+        eq(body, "第一行 新值\n第二行 重复\n第三行 重复", "唯一匹配替换")
+        rev = A.one(conn, "SELECT payload FROM rev WHERE doc_id='D-001' ORDER BY rev DESC LIMIT 1")["payload"]
+        if "旧值" not in rev or "新值" not in rev:
+            raise AssertionError("替换应写 rev：%s" % rev)
+    code, out = edit_replace("重复=替换1", "替换1=替换2")
+    eq(code, 2, out)
+    if "出现 2 次" not in out:
+        raise AssertionError("多处匹配应拒绝：%s" % out)
+    code, out = edit_replace("不存在=新")
+    eq(code, 2, out)
+    if "未找到" not in out:
+        raise AssertionError("零匹配应拒绝：%s" % out)
+    code, out = edit_replace("bad")
+    eq(code, 2, out)
+    code, out = edit_replace("新值=新值")
+    eq(code, 0, out)
+    if "未变更" not in out:
+        raise AssertionError("同值替换应提示未变更：%s" % out)
+    code, out = edit_replace("新值=再改", text="整段")
+    eq(code, 2, out)
+    code, out = edit_replace("新值=再改", section="不存在")
+    eq(code, 2, out)
+    code, out = edit_replace("新值=再改", section=None)
+    eq(code, 2, out)
+    reset_export()
+
+
+@case("49 正文路径告警 R18/过载告警 R19 与 remap-anchor --body")
+def _():
+    reset_export()
+    seed()
+    old_body = ("旧入口 old/dir/file.py 待迁移\n"
+                + "\n".join("- 子项 %d" % i for i in range(1, 10))
+                + "\n```\ncode/only/example.py\n```\n")
+    with contextlib.closing(A.connect()) as conn:
+        conn.execute("INSERT INTO doc(id,kind,title,status,seq,created,updated) "
+                     "VALUES('T-001','todo','过载待办','待办',1,?,?)",
+                     (A.today(), A.today()))
+        conn.execute("INSERT INTO section(doc_id,seq,kind,heading,body) VALUES(?,?,?,?,?)",
+                     ("T-001", 1, "目标", "目标", old_body))
+        conn.execute("INSERT INTO section(doc_id,seq,kind,heading,body) VALUES(?,?,?,?,?)",
+                     ("T-001", 2, "验收", "验收", "正文"))
+        conn.execute("INSERT INTO doc(id,kind,title,status,seq,created,updated) "
+                     "VALUES('D-002','decision','历史','已废弃',2,'2026-01-01','2026-01-01')")
+        conn.execute("INSERT INTO section(doc_id,seq,kind,heading,body) VALUES(?,?,?,?,?)",
+                     ("D-002", 1, "背景", "背景", "旧路径 old/dir/gone.py"))
+        conn.execute("INSERT INTO section(doc_id,seq,kind,heading,body) VALUES(?,?,?,?,?)",
+                     ("D-002", 2, "决策", "决策", "正文"))
+        conn.execute("UPDATE doc SET supersedes='D-002' WHERE id='D-001'")
+        A.add_rev(conn, "T-001", "create", {})
+        A.add_rev(conn, "D-002", "create", {})
+        conn.commit()
+        A.dump_db(conn)
+    target = TMP / "new" / "dir" / "file.py"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("x", encoding="utf-8")
+
+    code, out = run(A.cmd_check, read_only=True)
+    eq(code, 0, out)
+    if "R18" not in out or "old/dir/file.py" not in out:
+        raise AssertionError("应告警正文旧路径：%s" % out)
+    if "code/only/example.py" in out:
+        raise AssertionError("代码块路径应豁免：%s" % out)
+    if "old/dir/gone.py" in out:
+        raise AssertionError("历史条目路径应豁免：%s" % out)
+    if "R19" not in out or "T-001" not in out:
+        raise AssertionError("应告警待办过载：%s" % out)
+    eq(A.remap_body_text("见 old/dir/file.py 与 https://x/old/dir/a.py",
+                         [("old/dir", "new/dir")]),
+       "见 new/dir/file.py 与 https://x/old/dir/a.py", "正文替换保留 URL")
+
+    code, out = run(A.cmd_remap_anchor, map=["old/dir=new/dir"], map_file=None,
+                    dry_run=True, body=True, no_dump=True, read_only=True)
+    eq(code, 0, out)
+    if "将改 T-001 / 目标 正文路径" not in out or "正文" not in out:
+        raise AssertionError("dry-run 应预览正文替换：%s" % out)
+    with contextlib.closing(A.connect(read_only=True)) as conn:
+        eq("old/dir/file.py" in A.one(
+            conn, "SELECT body FROM section WHERE doc_id='T-001' AND heading='目标'")["body"],
+           True, "dry-run 不写正文")
+
+    code, out = run(A.cmd_remap_anchor, map=["old/dir=new/dir"], map_file=None,
+                    dry_run=False, body=True, no_dump=False, read_only=False)
+    eq(code, 0, out)
+    if "已改 T-001 / 目标 正文路径" not in out:
+        raise AssertionError("应替换正文：%s" % out)
+    with contextlib.closing(A.connect(read_only=True)) as conn:
+        body = A.one(conn, "SELECT body FROM section WHERE doc_id='T-001' AND heading='目标'")["body"]
+        if "new/dir/file.py" not in body or "old/dir/file.py" in body:
+            raise AssertionError("正文未替换：%s" % body)
+        eq(A.one(conn, "SELECT anchor FROM doc WHERE id='D-001'")["anchor"], None, "无锚点变更")
+        rev = A.one(conn, "SELECT payload FROM rev WHERE doc_id='T-001' ORDER BY rev DESC LIMIT 1")["payload"]
+        if "new/dir/file.py" not in rev:
+            raise AssertionError("正文替换应写 rev：%s" % rev)
+    code, out = run(A.cmd_check, read_only=True)
+    eq(code, 0, out)
+    if "old/dir/file.py" in out:
+        raise AssertionError("替换后不应再告警旧路径：%s" % out)
+    reset_export()
+
+
+@case("50 只读 check 输出 verify 清单、brief 派生过期提示与 --all/--limit")
+def _():
+    reset_export()
+    seed(verify="py -3 tools/missing.py check")
+    (TMP / "tools").mkdir(parents=True, exist_ok=True)
+    (TMP / "tools" / "missing.py").write_text("x", encoding="utf-8")
+    code, out = run(A.cmd_check, verify=False, read_only=True)
+    eq(code, 0, out)
+    if "VERIFY D-001: py -3 tools/missing.py check（路径存在：tools/missing.py）" not in out:
+        raise AssertionError("只读 check 应列出 verify 与路径存在性：%s" % out)
+    (TMP / "tools" / "missing.py").unlink()
+    code, out = run(A.cmd_check, verify=False, read_only=True)
+    eq(code, 0, out)
+    if "路径缺失：tools/missing.py" not in out:
+        raise AssertionError("verify 路径缺失应标出：%s" % out)
+
+    # brief 派生过期提示（export 已启用且过期）
+    eq(run(A.cmd_export, view=False, out=None)[0], 0)
+    with contextlib.closing(A.connect()) as conn:
+        conn.execute("UPDATE doc SET title='改名' WHERE id='D-001'")
+        conn.commit()
+        A.dump_db(conn)
+    code, out = run(A.cmd_brief, days=7, limit=8, json=False, read_only=True, all=False)
+    eq(code, 0, out)
+    if "派生过期：" not in out or "正式导出（export）" not in out:
+        raise AssertionError("brief 应提示派生过期：%s" % out)
+    code, out = run(A.cmd_brief, days=7, limit=8, json=True, read_only=True, all=False)
+    eq(code, 0, out)
+    derived = json.loads(out).get("derived") or []
+    if not derived or derived[0]["count"] < 1:
+        raise AssertionError("brief json derived 异常：%r" % derived)
+
+    # --limit 截断提示与 --all
+    with contextlib.closing(A.connect()) as conn:
+        for n in (2, 3, 4):
+            conn.execute("INSERT INTO doc(id,kind,title,status,seq,created,updated) "
+                         "VALUES(?,?,?,?,?,?,?)",
+                         ("T-%03d" % n, "todo", "任务%d" % n, "待办", n,
+                          "2026-01-01", "2026-01-01"))
+            conn.execute("INSERT INTO section(doc_id,seq,kind,heading,body) VALUES(?,?,?,?,?)",
+                         ("T-%03d" % n, 1, "目标", "目标", "正文"))
+            conn.execute("INSERT INTO section(doc_id,seq,kind,heading,body) VALUES(?,?,?,?,?)",
+                         ("T-%03d" % n, 2, "验收", "验收", "正文"))
+            A.add_rev(conn, "T-%03d" % n, "create", {})
+        conn.commit()
+        A.dump_db(conn)
+    code, out = run(A.cmd_brief, days=7, limit=1, json=False, read_only=True, all=False)
+    eq(code, 0, out)
+    if "…等 3 条" not in out or "--all" not in out or "--limit" not in out:
+        raise AssertionError("brief 截断应提示可调：%s" % out)
+    code, out = run(A.cmd_brief, days=7, limit=1, json=True, read_only=True, all=True)
+    eq(code, 0, out)
+    eq(len(json.loads(out)["todos"]), 3, "--all 列出全部待办")
+    code, out = run(A.cmd_brief, days=7, limit=0, json=True, read_only=True, all=False)
+    eq(len(json.loads(out)["todos"]), 3, "--limit 0 等价全部")
+    reset_export()
+
+
+@case("51 set 默认同步 mentions、--no-sync-mentions 与 --note 审批记录")
+def _():
+    reset_export()
+    seed()
+    with contextlib.closing(A.connect()) as conn:
+        conn.execute("INSERT INTO doc(id,kind,title,status,seq,created,updated) "
+                     "VALUES('D-002','decision','被提及','生效',2,'2026-01-01','2026-01-01')")
+        conn.execute("INSERT INTO section(doc_id,seq,kind,heading,body) VALUES(?,?,?,?,?)",
+                     ("D-002", 1, "背景", "背景", "正文"))
+        conn.execute("INSERT INTO section(doc_id,seq,kind,heading,body) VALUES(?,?,?,?,?)",
+                     ("D-002", 2, "决策", "决策", "正文"))
+        conn.execute("UPDATE section SET body='参考 D-002 的结论' WHERE doc_id='D-001' AND heading='背景'")
+        A.add_rev(conn, "D-002", "create", {})
+        conn.commit()
+        A.dump_db(conn)
+    base = dict(id="D-001", status=None, supersedes=None, title="新标题", anchor=None,
+                verify=None, readiness=None, note=None, sync_mentions=False,
+                no_sync_mentions=False, no_dump=True)
+    code, out = run(A.cmd_set, **base)
+    eq(code, 0, out)
+    if '"mentions_synced": true' not in out:
+        raise AssertionError("set 默认应同步 mentions：%s" % out)
+    with contextlib.closing(A.connect()) as conn:
+        eq(conn.execute("SELECT COUNT(*) c FROM link WHERE from_id='D-001' AND to_id='D-002' "
+                        "AND origin='mention'").fetchone()["c"], 1, "mention link 已生成")
+        conn.execute("DELETE FROM link WHERE origin='mention'")
+        conn.commit()
+    code, out = run(A.cmd_set, **{**base, "title": "再改", "no_sync_mentions": True})
+    eq(code, 0, out)
+    if '"mentions_synced": false' not in out:
+        raise AssertionError("--no-sync-mentions 应跳过：%s" % out)
+    with contextlib.closing(A.connect()) as conn:
+        eq(conn.execute("SELECT COUNT(*) c FROM link WHERE origin='mention'").fetchone()["c"],
+           0, "跳过同步不生成 mention")
+    code, out = run(A.cmd_set, **{**base, "title": None, "sync_mentions": True,
+                                  "no_sync_mentions": True})
+    eq(code, 2, out)
+    # --note 追加带日期的审批记录
+    code, out = run(A.cmd_set, **{**base, "title": None, "note": "同意方案", "no_dump": False})
+    eq(code, 0, out)
+    code, out = run(A.cmd_set, **{**base, "title": None, "note": "补充验收条件", "no_dump": False})
+    eq(code, 0, out)
+    with contextlib.closing(A.connect()) as conn:
+        sec = A.one(conn, "SELECT body FROM section WHERE doc_id='D-001' AND heading='审批记录'")
+        if not sec or "- %s：同意方案" % A.today() not in sec["body"] \
+                or "补充验收条件" not in sec["body"] or sec["body"].count("\n") != 1:
+            raise AssertionError("审批记录格式异常：%r" % (sec and sec["body"]))
+        eq(A.one(conn, "SELECT COUNT(*) c FROM section WHERE doc_id='D-001' AND heading='审批记录'")["c"],
+           1, "审批记录章节唯一")
+        A.dump_db(conn)
+    code, out = run(A.cmd_set, **{**base, "title": None, "note": "   "})
+    eq(code, 2, out)
+    code, out = run(A.cmd_check, read_only=True)
+    eq(code, 0, out)
+    reset_export()
+
+
+@case("52 写锁冲突给出中文重试提示")
+def _():
+    reset_export()
+    seed()
+    old_timeout = A.LOCK_TIMEOUT
+    A.LOCK_TIMEOUT = 0.2
+    holder = sqlite3.connect(A.DB)
+    out = io.StringIO()
+    try:
+        holder.execute("BEGIN EXCLUSIVE")
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = A.main(["set", "D-001", "--title", "锁冲突", "--no-dump"])
+    finally:
+        holder.rollback()
+        holder.close()
+        A.LOCK_TIMEOUT = old_timeout
+    eq(code, 2, out.getvalue())
+    text = out.getvalue()
+    if "占用" not in text or "重试" not in text:
+        raise AssertionError("锁冲突应给中文提示：%s" % text)
+    reset_export()
+
+
 def main() -> int:
     failed = 0
     for name, fn in CASES:

@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS doc (
   supersedes TEXT,                          -- 本条目替代了谁
   deleted_at TEXT,                          -- 进入「已删除」时写入，离开时清空
   anchor     TEXT,                          -- 关联的代码路径，多个用分号分隔（check 会验存在性）
-  verify     TEXT                           -- 校验"结论是否仍成立"的命令（check 会执行）
+  verify     TEXT,                          -- 校验"结论是否仍成立"的命令（check 会执行）
+  readiness  TEXT                           -- 待办就绪度（仅 todo）：进行中/可做/待排期/保留/待定/阻塞；空=未标注
 );
 
 CREATE TABLE IF NOT EXISTS section (

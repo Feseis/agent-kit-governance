@@ -574,7 +574,9 @@ function hitHref(docId, sectionSeq, words) {
   return "#/doc/" + docId + (suffix ? "?" + suffix : "");
 }
 function appendDocMeta(parent, doc, options = {}) {
-  const parts = [kinds[doc.kind] || doc.kind, "更新 " + doc.updated];
+  const parts = [kinds[doc.kind] || doc.kind];
+  if (doc.readiness) parts.push("就绪 " + doc.readiness);
+  parts.push("更新 " + doc.updated);
   const days = daysSince(doc.updated);
   if (days != null && (doc.status === "待办" || doc.status === "搁置")) parts.push("停滞 " + days + " 天");
   const related = pendingForDoc(doc);
@@ -1184,6 +1186,7 @@ function documentPage(doc, jump) {
   const kind = el("span", kinds[doc.kind] || doc.kind, badges, "badge");
   kind.title = "文档类型";
   badges.append(statusBadge(doc.status));
+  if (doc.readiness) el("span", "就绪 " + doc.readiness, badges, "meta");
   el("span", "更新 " + doc.updated, badges, "meta");
   const days = daysSince(doc.updated);
   if (days != null && (doc.status === "待办" || doc.status === "搁置")) el("span", "停滞 " + days + " 天", badges, "meta");
@@ -1288,6 +1291,7 @@ function documentPage(doc, jump) {
   const addKV = (label, value) => { el("dt", label, dl); el("dd", value, dl); };
   addKV("类型", kinds[doc.kind] || doc.kind);
   addKV("状态", doc.status);
+  if (doc.readiness) addKV("就绪度", doc.readiness);
   addKV("创建", doc.created || "—");
   addKV("更新", doc.updated || "—");
   if (doc.supersedes) addKV("替代", doc.supersedes);

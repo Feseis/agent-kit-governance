@@ -90,15 +90,26 @@
       "todo": "待办",
       "draft": "生效",
       "archive": "生效"
-    }
+    },
+    "readiness": [
+      "进行中",
+      "可做",
+      "待排期",
+      "保留",
+      "待定",
+      "阻塞"
+    ],
+    "readiness_kinds": [
+      "todo"
+    ]
   },
   "stats": {
-    "total": 131,
-    "active": 129,
+    "total": 132,
+    "active": 130,
     "effective": 68,
     "pending": 3,
     "todos": 3,
-    "completed": 48,
+    "completed": 49,
     "held": 10,
     "held_all": 10,
     "historical": 2,
@@ -107,12 +118,12 @@
       "decision": 66,
       "manual": 2,
       "spec": 1,
-      "todo": 62
+      "todo": 63
     },
     "by_status": {
       "生效": 68,
       "待办": 3,
-      "已完成": 48,
+      "已完成": 49,
       "搁置": 10,
       "已废弃": 2
     },
@@ -128,7 +139,7 @@
         "生效": 1
       },
       "todo": {
-        "已完成": 48,
+        "已完成": 49,
         "已废弃": 1,
         "待办": 3,
         "搁置": 10
@@ -148,6 +159,7 @@
       "deleted_at": null,
       "anchor": "AGENTS.md.template;skill/assets/example-AGENTS.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -204,6 +216,7 @@
       "deleted_at": null,
       "anchor": "docs/使用说明书.md;evaluation/roadmap.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -288,6 +301,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/ai_doc.py;.agov/docs/selftest_docs.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -356,6 +370,7 @@
       "deleted_at": null,
       "anchor": "skill/scripts/install.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -412,6 +427,7 @@
       "deleted_at": null,
       "anchor": "skill/scripts/verify.py;tools/ci.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -480,6 +496,7 @@
       "deleted_at": null,
       "anchor": "tools/package.py;README.md;LICENSE",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -531,6 +548,7 @@
       "deleted_at": null,
       "anchor": "evaluation/design/trigger-refactor.md;.agov/knowledge/README.md;skill/scripts/check_knowledge.py;skill/scripts/verify.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -599,6 +617,7 @@
       "deleted_at": null,
       "anchor": "skill/scripts/install.py;tools/package.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -650,6 +669,7 @@
       "deleted_at": null,
       "anchor": "skill/references/06-版本控制与提交.md;AGENTS.md.template;.agov/hook/gate.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -740,6 +760,7 @@
       "deleted_at": null,
       "anchor": "tools/check_consistency.py;skill/references/03-文档资产.md;skill/SKILL.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -791,6 +812,7 @@
       "deleted_at": null,
       "anchor": "skill/references/01-模型与边界.md;skill/references/06-版本控制与提交.md;skill/scripts/verify.py;.agov/hook/proc_guard.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -842,6 +864,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/mode.py;.agov/knowledge/README.md;skill/references/03-文档资产.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -950,6 +973,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/_common.py;.agov/hook/gate.py;.agov/hook/mode.py;skill/scripts/install.py;AGENTS.md.template;skill/references/01-模型与边界.md;skill/references/04-排障与验收.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -1024,6 +1048,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/ai_doc.py;.agov/docs/view_template.html;tools/package.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -1119,6 +1144,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/pending.py;.agov/hook/mode.py;.agov/hook/script_effects.py;.agov/hook/selftest.py;skill/scripts/verify.py;tools/check_consistency.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -1237,6 +1263,7 @@
       "deleted_at": null,
       "anchor": "prompts/06-反馈.md;skill/references/03-文档资产.md;tools/check_consistency.py;AGENTS.md;README.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -1327,6 +1354,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/shell_lex.py;.agov/hook/cmd_policy.py;.agov/hook/script_effects.py;.agov/hook/fs_guard.py;.agov/hook/_common.py;.agov/hook/doctor.py;skill/scripts/check_knowledge.py;prompts/06-反馈.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -1401,6 +1429,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/mode.py;.agov/hook/pending.py;.agov/hook/doctor.py;.agov/hook/sqlite_ro.py;skill/scripts/check_knowledge.py;prompts/06-反馈.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -1491,6 +1520,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/trigger_digest.py;.agov/hook/mode.py;.agov/hook/doctor.py;skill/scripts/check_knowledge.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -1576,6 +1606,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/mode.py;AGENTS.md.template;skill/assets/example-AGENTS.md;AGENTS.md;skill/references/01-模型与边界.md;skill/scripts/verify.py;tools/check_consistency.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -1661,6 +1692,7 @@
       "deleted_at": null,
       "anchor": ".agov/knowledge/README.md;.agov/knowledge/_template/00-使用说明.md;.agov/hook/mode.py;.agov/hook/selftest.py;tools/check_consistency.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -1752,6 +1784,7 @@
       "deleted_at": null,
       "anchor": "skill/references/01-模型与边界.md;AGENTS.md.template;skill/assets/example-AGENTS.md;AGENTS.md;.agov/hook/mode.py;.agov/hook/selftest.py;tools/check_consistency.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -1854,6 +1887,7 @@
       "deleted_at": null,
       "anchor": ".agov/knowledge/README.md;docs/使用说明书.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -1933,6 +1967,7 @@
       "deleted_at": null,
       "anchor": "AGENTS.md.template;skill/assets/example-AGENTS.md;AGENTS.md;skill/scripts/verify.py;skill/scripts/check_knowledge.py;skill/references/03-文档资产.md;tools/check_consistency.py;prompts/07-AGENTS瘦身.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -2051,6 +2086,7 @@
       "deleted_at": null,
       "anchor": "skill/references/01-模型与边界.md;skill/references/03-文档资产.md;.agov/knowledge/README.md;.agov/knowledge/_template/00-使用说明.md;prompts/06-反馈.md;.agov/hook/mode.py;.agov/hook/selftest.py;tools/check_consistency.py;evaluation/feedback/2026-12-21-误交付可见性复盘.md",
       "verify": "py -3 tools/check_consistency.py",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -2136,6 +2172,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/cmd_policy.py;.agov/hook/_common.py;skill/references/02-宿主接入.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -2210,6 +2247,7 @@
       "deleted_at": null,
       "anchor": "AGENTS.md;tools/ci.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -2329,6 +2367,7 @@
       "deleted_at": null,
       "anchor": ".trae/hooks.json;skill/scripts/install.py;skill/scripts/verify.py;skill/references/02-宿主接入.md;tools/ci.py;docs/使用说明书.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -2420,6 +2459,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/ai_doc.py;.agov/docs/retrieval.py;.agov/docs/preview_template.html;evaluation/replay.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -2482,6 +2522,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/ai_doc.py;.agov/docs/retrieval.py;.agov/docs/preview_template.html;.agov/docs/selftest_docs.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -2572,6 +2613,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/status_model.py;.agov/docs/ai_doc.py;.agov/docs/preview_template.html",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -2634,6 +2676,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/preview_template.html;.agov/docs/selftest_docs.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -2719,6 +2762,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -3047,6 +3091,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/gate.py;.agov/hook/selftest.py;skill/references/06-版本控制与提交.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -3148,6 +3193,7 @@
       "deleted_at": null,
       "anchor": "AGENTS.md.template;skill/assets/UPSTREAM.md.template;skill/scripts/install.py;skill/scripts/verify.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -3238,6 +3284,7 @@
       "deleted_at": null,
       "anchor": "AGENTS.md;docs/使用说明书.md;skill/SKILL.md;tools/package.py;tools/check_consistency.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -3317,6 +3364,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -3380,6 +3428,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/README.md;skill/scripts/install.py;.agov/docs/ai_doc.py;skill/references/03-文档资产.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -3482,6 +3531,7 @@
       "deleted_at": null,
       "anchor": "skill/scripts/install.py;skill/scripts/_installation.py;skill/assets/hooks/workbuddy.json;skill/references/02-宿主接入.md;.agov/hook/_common.py;.agov/hook/mode.py;.agov/hook/gate.py;.agov/hook/doctor.py;.agov/hook/selftest.py;.agov/hook/README.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -3719,6 +3769,7 @@
       "deleted_at": null,
       "anchor": "tools/release.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -3797,6 +3848,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/gate.py;.agov/hook/mode.py;.agov/hook/_common.py;.agov/hook/doctor.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -3920,6 +3972,7 @@
       "deleted_at": null,
       "anchor": "skill/references/01-模型与边界.md;.agov/docs/ai_doc.py;tools/check_consistency.py",
       "verify": "py -3 .agov/docs/selftest_docs.py",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -3971,6 +4024,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/gate.py;.agov/hook/feedback.py;.agov/hook/doctor.py;.trae/hooks.json;skill/scripts/install.py",
       "verify": "py -3 .agov/hook/selftest.py",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -4022,6 +4076,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/mode.py;.agov/hook/selftest.py",
       "verify": "py -3 .agov/hook/selftest.py",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -4154,6 +4209,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/preview_template.html;.agov/docs/ai_doc.py",
       "verify": "py -3 .agov/docs/selftest_docs.py",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -4205,6 +4261,7 @@
       "deleted_at": null,
       "anchor": "tools/release.py;tools/ci.py",
       "verify": "py -3 tools/check_consistency.py",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -4515,6 +4572,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/mode.py;.agov/hook/script_effects.py;.agov/hook/selftest.py;.agov/hook/README.md",
       "verify": "py -3 tools/check_consistency.py",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -4600,6 +4658,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/shell_lex.py;.agov/hook/cmd_policy.py;.agov/hook/pending.py;.agov/hook/gate.py;.agov/docs/ai_doc.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -4665,6 +4724,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/doctor.py;.agov/hook/feedback.py;.agov/hook/cmd_policy.py",
       "verify": "py -3 tools/check_consistency.py",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -4856,6 +4916,7 @@
       "deleted_at": null,
       "anchor": "tools/release.py",
       "verify": "py -3 tools/check_consistency.py",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -5025,6 +5086,7 @@
       "deleted_at": null,
       "anchor": "docs/what-is-agent-governance.html;tools/build_whatis.py;tools/whatis_template.html;tools/package.py;tools/ci.py;tools/check_consistency.py",
       "verify": "py -3 tools/build_whatis.py --check",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -5084,6 +5146,7 @@
       "deleted_at": null,
       "anchor": "tools/package.py;tools/gitops.py;tools/release.py",
       "verify": "py -3 tools/release.py --dry-run --skip-checks --skip-package",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -5136,6 +5199,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/net_guard.py;.agov/hook/gate.py;.agov/hook/cmd_policy.py;.agov/hook/feedback.py;.agov/hook/mode.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -5262,6 +5326,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook;.agov/docs;.agov/knowledge;tools/package.py;tools/release.py;skill/scripts/install.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -5315,6 +5380,7 @@
       "deleted_at": null,
       "anchor": "release.cmd;skill/assets/installer-README.md;skill/assets/installer-AGENTS.md;tools/package.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -5368,6 +5434,7 @@
       "deleted_at": null,
       "anchor": "AGENTS.md;skill/references/03-文档资产.md;tools/check_consistency.py;tools/release.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -5433,6 +5500,7 @@
       "deleted_at": null,
       "anchor": "skill/scripts/install.py;skill/scripts/verify.py;skill/assets/UPSTREAM.md.template;AGENTS.md.template",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -5498,6 +5566,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/mode.py;.agov/hook/cmd_policy.py;.agov/hook/gate.py;.agov/docs/ai_doc.py;skill/scripts/check_all.py",
       "verify": "py -3 tools/check_consistency.py",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -5573,6 +5642,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/shell_lex.py;.agov/hook/cmd_policy.py;.agov/hook/mode.py;.agov/hook/script_effects.py;.agov/hook/gate.py;.agov/docs/ai_doc.py;skill/scripts/check_knowledge.py;skill/scripts/check_all.py;tools/package.py",
       "verify": "py -3 tools/check_consistency.py",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -5653,6 +5723,7 @@
       "deleted_at": null,
       "anchor": "skill/assets/hooks/pi.ts;skill/scripts/install.py;.agov/hook/_common.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -5705,6 +5776,7 @@
       "deleted_at": null,
       "anchor": "skill/scripts/install.py;tools/release.py;AGENTS.md;skill/assets/hooks/pi.ts",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -5757,6 +5829,7 @@
       "deleted_at": null,
       "anchor": "tools/build_zipapp.py;skill/scripts/install.py;.github/workflows/release.yml;skill/assets/install.cmd",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -5853,6 +5926,7 @@
       "deleted_at": null,
       "anchor": "skill/scripts/install.py;skill/assets/UPSTREAM.md.template;skill/scripts/check_all.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -5934,6 +6008,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/ai_doc.py;evaluation/replay_audit.py;evaluation/corpus/deny-corpus.json;tools/ci.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -6027,6 +6102,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/mode.py;.agov/hook/gate.py;.agov/hook/_common.py;skill/assets/hooks/pi.ts",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -6168,6 +6244,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -6215,7 +6292,19 @@
           ]
         }
       ],
-      "mentioned_by": [],
+      "mentioned_by": [
+        {
+          "id": "T-063",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "验收",
+              "seq": 2,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "superseded_by": [],
       "replacement_heads": [],
       "supersedes_chain": [],
@@ -6239,6 +6328,7 @@
       "deleted_at": null,
       "anchor": "AGENTS.md;docs/使用说明书.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -6496,6 +6586,7 @@
       "deleted_at": null,
       "anchor": "AGENTS.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -6790,6 +6881,7 @@
       "deleted_at": null,
       "anchor": "tools/package.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -6835,6 +6927,7 @@
       "deleted_at": null,
       "anchor": "skill/scripts/verify.py;tools/ci.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -6918,6 +7011,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/ai_doc.py;.agov/docs/selftest_docs.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -7035,6 +7129,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/doctor.py;.agov/hook/mode.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -7139,6 +7234,7 @@
       "deleted_at": null,
       "anchor": "evaluation/pilot/README.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -7262,6 +7358,7 @@
       "deleted_at": null,
       "anchor": "tools/ci.py;README.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -7346,6 +7443,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -7464,6 +7562,7 @@
       "deleted_at": null,
       "anchor": "evaluation/design/trigger-refactor.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -7640,6 +7739,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/gate.py;.agov/hook/mode.py;evaluation/design/trigger-refactor.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -7886,6 +7986,7 @@
       "deleted_at": null,
       "anchor": "skill/scripts/check_knowledge.py;.agov/knowledge/README.md;.agov/knowledge/_template/00-使用说明.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -7954,6 +8055,7 @@
       "deleted_at": null,
       "anchor": "docs/使用说明书.md;.agov/knowledge/README.md;.agov/hook/mode.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -8081,6 +8183,7 @@
       "deleted_at": null,
       "anchor": "skill/references/01-模型与边界.md;AGENTS.md.template;docs/使用说明书.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -8231,6 +8334,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/doctor.py;skill/CHANGELOG.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -8314,6 +8418,7 @@
       "deleted_at": null,
       "anchor": "prompts/07-AGENTS瘦身.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -8442,6 +8547,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/pending.py;.agov/hook/mode.py;.agov/hook/gate.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -8513,6 +8619,7 @@
       "deleted_at": null,
       "anchor": "docs/使用说明书.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -8601,6 +8708,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/preview_template.html;.agov/docs/retrieval.py;evaluation/replay.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -8718,6 +8826,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/retrieval.py;.agov/docs/ai_doc.py;.agov/docs/selftest_docs.py;skill/scripts/check_knowledge.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -8808,6 +8917,7 @@
       "deleted_at": null,
       "anchor": "skill/scripts/verify.py;docs/使用说明书.md;skill/assets/example-AGENTS.md;AGENTS.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -8875,6 +8985,7 @@
       "deleted_at": null,
       "anchor": "skill/scripts/install.py;skill/assets/example-AGENTS.md;docs/使用说明书.md;prompts/06-反馈.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -8969,6 +9080,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/ai_doc.py;.agov/docs/retrieval.py;.agov/hook/trigger_digest.py;.agov/docs/selftest_docs.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -9036,6 +9148,7 @@
       "deleted_at": null,
       "anchor": ".agov/knowledge/README.md;.agov/knowledge/_template/00-使用说明.md;skill/scripts/check_knowledge.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -9103,6 +9216,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/ai_doc.py;.agov/hook/pending.py;.agov/hook/mode.py;.agov/docs/selftest_docs.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -9187,6 +9301,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/trigger_digest.py;.agov/hook/mode.py;.agov/hook/selftest.py;.agov/knowledge/README.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -9292,6 +9407,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/preview_template.html;.agov/docs/ai_doc.py;.agov/docs/selftest_docs.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -9393,6 +9509,7 @@
       "deleted_at": null,
       "anchor": "AGENTS.md.template;skill/scripts/install.py;skill/scripts/verify.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -9466,6 +9583,7 @@
       "deleted_at": null,
       "anchor": "skill/references/02-宿主接入.md;.agov/hook/README.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -9645,6 +9763,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/README.md;.agov/hook/doctor.py;.agov/hook/selftest.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -9807,6 +9926,7 @@
       "deleted_at": null,
       "anchor": "skill/assets/hooks/workbuddy.json;skill/references/02-宿主接入.md;.agov/hook/_common.py;.agov/hook/mode.py;.agov/hook/gate.py;.agov/hook/doctor.py;.agov/hook/selftest.py;skill/scripts/install.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -10060,6 +10180,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/mode.py;.agov/hook/pending.py;.agov/hook/gate.py;skill/references/03-文档资产.md;.agov/docs/ai_doc.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -10305,6 +10426,7 @@
       "deleted_at": null,
       "anchor": "tools/release.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -10476,6 +10598,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/mode.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -10594,6 +10717,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/pending.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -10712,6 +10836,7 @@
       "deleted_at": null,
       "anchor": ".agov/docs/preview_template.html;tools/ci.py;skill/references",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -10823,6 +10948,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/doctor.py;.agov/hook/feedback.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -10957,6 +11083,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/cmd_policy.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -11097,6 +11224,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -11183,6 +11311,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/README.md;AGENTS.md.template;skill/scripts/install.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -11263,6 +11392,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/cmd_policy.py;.agov/hook/gate.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -11342,6 +11472,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/cmd_policy.py;.agov/hook/gate.py;.agov/docs/ai_doc.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -11482,6 +11613,7 @@
       "deleted_at": null,
       "anchor": "skill/assets/hooks/pi.ts;.pi/extensions/agent-governance.ts",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -11528,6 +11660,7 @@
       "deleted_at": null,
       "anchor": ".github/workflows/release.yml;tools/build_zipapp.py;tools/release.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -11662,6 +11795,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -11736,6 +11870,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -11827,6 +11962,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -11939,6 +12075,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -12018,6 +12155,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -12076,6 +12214,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -12179,6 +12318,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -12246,6 +12386,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -12336,6 +12477,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -12438,6 +12580,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -12496,6 +12639,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -12554,6 +12698,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -12628,6 +12773,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -12674,6 +12820,7 @@
       "deleted_at": null,
       "anchor": "evaluation/corpus/deny-baseline.json;.agov/hook/py_analysis.py;.agov/hook/script_effects.py;.agov/hook/fs_guard.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -12737,6 +12884,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -12878,6 +13026,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -12924,6 +13073,7 @@
       "deleted_at": null,
       "anchor": "",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -12993,6 +13143,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/doctor.py;.agov/hook/selftest.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -13055,6 +13206,7 @@
       "deleted_at": null,
       "anchor": "tools/release.py",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -13106,6 +13258,7 @@
       "deleted_at": null,
       "anchor": "AGENTS.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -13157,6 +13310,7 @@
       "deleted_at": null,
       "anchor": ".agov/hook/script_effects.py;.agov/hook/README.md",
       "verify": "",
+      "readiness": "",
       "sections": [
         {
           "seq": 1,
@@ -13215,6 +13369,86 @@
         {
           "rev": 4,
           "ts": "2026-12-27T01:01:29",
+          "op": "status"
+        }
+      ]
+    },
+    {
+      "id": "T-063",
+      "kind": "todo",
+      "title": "fall 2026-12-27 反馈批次：todo readiness 字段（不改 status 枚举；list --readiness、brief 计数/排序）；edit 行级替换（--replace）；正文路径检查（告警/历史豁免）+ remap 正文；只读 check 输出 verify 清单与目标存在性；待办过载告警；审批结论结构化落点；mentions 默认同步；brief 待办可配/全量 + R13 派生过期提示；docs.db 写锁友好重试。证据：fall 逐条审批 15 条待办场景。",
+      "status": "已完成",
+      "seq": 63,
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "supersedes": null,
+      "deleted_at": null,
+      "anchor": ".agov/docs/ai_doc.py",
+      "verify": "",
+      "readiness": "",
+      "sections": [
+        {
+          "seq": 1,
+          "kind": "目标",
+          "heading": "目标",
+          "body": "落地 fall 2026-12-27 反馈的文档工具增量改进（保持 docs.db 真源）：待办就绪度 readiness、edit 行内替换、正文路径告警与 remap 正文、只读 verify 可见、待办过载告警、审批记录落点、mentions 默认同步、brief 全量与派生过期提示、写锁中文提示。"
+        },
+        {
+          "seq": 2,
+          "kind": "验收",
+          "heading": "验收",
+          "body": "selftest_docs 52/52 通过；ai_doc.py check 0 项不通过；R17/R18/R19、readiness、--replace、remap-anchor --body、只读 verify 清单、brief --all 与派生过期提示、set --note、默认 mentions 同步、写锁提示均有回归用例；D-066 保持数据库模式。"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "已实现 .agov/docs/ai_doc.py、status_model.py、schema.sql、preview_template.html、selftest_docs.py（46→52）；文档与 CHANGELOG 同步；验证：compileall、selftest_docs 52/52、ai_doc check 0 项不通过。"
+        }
+      ],
+      "outgoing": [],
+      "incoming": [],
+      "mentions": [
+        {
+          "id": "D-066",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "验收",
+              "seq": 2,
+              "line": 1
+            }
+          ]
+        }
+      ],
+      "mentioned_by": [],
+      "superseded_by": [],
+      "replacement_heads": [],
+      "supersedes_chain": [],
+      "revs": [
+        {
+          "rev": 1,
+          "ts": "2026-12-27T02:49:59",
+          "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-27T02:56:44",
+          "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T02:56:44",
+          "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T02:56:45",
+          "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-27T02:56:46",
           "op": "status"
         }
       ]

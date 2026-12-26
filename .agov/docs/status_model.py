@@ -38,6 +38,11 @@ DEFAULT_STATUS = {
     "archive": "生效",
 }
 
+# 待办就绪度（readiness）：不改变生命周期 status，仅细化「待办」桶内的可执行状态。
+# 空值表示未标注；仅 todo 类型允许设置。
+READINESS_ORDER = ("进行中", "可做", "待排期", "保留", "待定", "阻塞")
+READINESS_KINDS = frozenset({"todo"})
+
 # 已废弃必须指向后继条目的类型；待办/草稿/归档允许直接放弃或合并。
 REQUIRES_SUCCESSOR = {
     "已废弃": frozenset({"decision", "spec", "manual"}),
@@ -60,6 +65,18 @@ def requires_successor(kind: str, status: str) -> bool:
     return kind in REQUIRES_SUCCESSOR.get(status, ())
 
 
+def readiness_allowed(kind: str) -> bool:
+    return kind in READINESS_KINDS
+
+
+def is_allowed_readiness(value: str) -> bool:
+    return value in READINESS_ORDER
+
+
+def readiness_label(value) -> str:
+    return value if value else "未标注"
+
+
 def is_historical(status: str) -> bool:
     return status in HISTORICAL_STATUS
 
@@ -77,4 +94,6 @@ def model_metadata() -> dict:
         "kinds": [{"id": k, "label": KIND_LABELS[k]} for k in KIND_ORDER],
         "allowed": {k: list(v) for k, v in KIND_STATUSES.items()},
         "defaults": dict(DEFAULT_STATUS),
+        "readiness": list(READINESS_ORDER),
+        "readiness_kinds": sorted(READINESS_KINDS),
     }

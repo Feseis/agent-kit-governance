@@ -16,7 +16,7 @@ agent-governance：给仓库提供「授权闸门 + 文档资产 + 短索引」�
 |---|---|---|
 | 编译 | `py -3 -m compileall -q agent tools skill/scripts` | 工作目录 仓库根目录 |
 | 规则层自测 | `py -3 .agov/hook/selftest.py` | 期望 107/107 通过 |
-| 文档回归 | `py -3 .agov/docs/selftest_docs.py` | 期望 46/46 通过 |
+| 文档回归 | `py -3 .agov/docs/selftest_docs.py` | 期望 52/52 通过 |
 | 全量校验 | `py -3 tools/ci.py`（`--timings` 打印每步耗时） | 自检 + AGENTS 形态 + 打包哈希 + 临时安装验证 |
 | 打包 | `py -3 tools/package.py --to ..\agent-governance-installer --commit` | ci.py 全过后自动重建产物并提交/推送产物仓库 |
 | 单文件安装器 | `py -3 tools/build_zipapp.py` | 产出 `dist/agov.pyz`（GitHub Release 附件；推送 `v*` tag 后 Actions 自动构建） |
@@ -44,7 +44,7 @@ agent-governance：给仓库提供「授权闸门 + 文档资产 + 短索引」�
 - 联网默认允许资料访问，依赖安装/拉取仍需授权；`Agent`/`subagent` 等子代理默认放行并**继承当前会话 plan/build 模式**，子任务文本不授权；受保护路径（`.agov/hook`、`.agov/state`）仍只读。
 - 只用 Python 标准库 + SQLite；治理文件（`.agov/hook`、`.agov/state`）对 agent 只读；源仓库自举与升级同样走人工终端：改 `.agov/hook` 放补丁到 `tools/*.patch` 后运行 `tools/release.py`，`install.py --only hook|knowledge` 与全量安装同样；build 只做 `--only docs` 与文档数据。
 - 发布产物单向生成：`tools/ci.py` 全过后自动 `tools/package.py --to ..\agent-governance-installer --commit` 重建并提交/推送产物仓库，不反向同步；目标项目独立，复制产物到根目录双击 `install.cmd` 安装/升级。
-- 修改规则后必须同步更新 `selftest.py` 与文档中的用例数（当前 107；文档回归 46）；任何更新都统一更新全宿主（含 pi），新增宿主直接进全宿主清单。
+- 修改规则后必须同步更新 `selftest.py` 与文档中的用例数（当前 107；文档回归 52）；任何更新都统一更新全宿主（含 pi），新增宿主直接进全宿主清单。
 - 每次改动规则层、模板或文档后在 `skill/CHANGELOG.md` 顶部补条目（改动/升级/验证）；改能力/命令/注入/收尾协议同步修订 `prompts/06-反馈.md`；改规则文案/契约后运行 `tools/build_whatis.py` 重建标识页。
 
 ## 场景入口
@@ -73,7 +73,7 @@ def leak_words(text: str, words: tuple) -> list:
 
 ## 验证
 
-- 改规则层跑 `py -3 .agov/hook/selftest.py`（107/107）；文档回归 `py -3 .agov/docs/selftest_docs.py`（46/46）；文档库跑 `ai_doc.py check`（提交前 `dump`+`export`）；知识库跑 `check_knowledge.py --target . --strict`；失败不得声称完成。
+- 改规则层跑 `py -3 .agov/hook/selftest.py`（107/107）；文档回归 `py -3 .agov/docs/selftest_docs.py`（52/52）；文档库跑 `ai_doc.py check`（提交前 `dump`+`export`）；知识库跑 `check_knowledge.py --target . --strict`；失败不得声称完成。
 - 验证档与停止条件真源为 `references/01`「验证分级与停止条件」：按风险分层，动代码前先定档，同档通过即停；失败先分产品缺陷/测试脚本/环境；交付说明声明检查覆盖范围与未覆盖项，交付可见性按声明面核对（API 200≠界面可见）；交付后默认视为验收通过；plan 被拒的自定义检查记 `blocked-check`。
 - 收尾沉淀/挂起账本/回执真源为 `references/03`「任务收尾与知识沉淀」：遗留项/后续动作（含框架缺陷、blocked-check）发现即记：plan 用挂起账本 `pending.py add --kind proposed`，build 用 `ai_doc.py new --kind todo` 或 `promote-pending` 转正（`resolve --ref` 必填）；T 条目自解释、不复述 P 原文。
 - 收尾回执四行：docs、knowledge、todo、审查/场景 有内容才写、全无则整块省略（不写空泛「无需沉淀」）；只列有内容项，plan 标待写入，未编号写主题、落盘回填，todo 涉及受保护路径/人工终端时列一条人工命令；指令块仅按需：有需人工终端执行的命令给「【需要你输入的指令】」代码块，没有就整块省略。
