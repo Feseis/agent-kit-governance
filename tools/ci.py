@@ -302,6 +302,54 @@ def smoke_zipapp(pkg: Path, parent: Path) -> None:
     print("  通过（全新安装 + 升级保留 knowledge/AGENTS.md）")
 
 
+def _find_posix_bash():
+    """查找可用的 POSIX bash；Windows 上排除 System32 的 WSL 启动器并做可执行自检。"""
+    candidates = []
+    found = shutil.which("bash")
+    if found:
+        candidates.append(found)
+    git = shutil.which("git")
+    if git:
+        gp = Path(git).resolve()
+        for cand in (gp.parent.parent / "bin" / "bash.exe",
+                     gp.parent.parent / "usr" / "bin" / "bash.exe",
+                     gp.parent / "bin" / "bash.exe",
+                     gp.parent / "usr" / "bin" / "bash.exe"):
+            if cand.is_file():
+                candidates.append(str(cand))
+    if os.name == "nt":
+        for env_name in ("ProgramFiles", "ProgramFiles(x86)"):
+            base = os.environ.get(env_name)
+            if base:
+                for rel in ("Git/bin/bash.exe", "Git/usr/bin/bash.exe"):
+                    cand = Path(base) / rel
+                    if cand.is_file():
+                        candidates.append(str(cand))
+    seen = set()
+    for cand in candidates:
+        try:
+            resolved = Path(cand).resolve()
+        except OSError:
+            resolved = Path(cand)
+        key = str(resolved).lower()
+        if key in seen:
+            continue
+        seen.add(key)
+        if os.name == "nt":
+            if (resolved.name.lower() == "bash.exe"
+                    and resolved.parent.name.lower() == "system32"):
+                continue
+        try:
+            proc = subprocess.run(
+                [cand, "-c", "printf agov-posix-ok"], capture_output=True,
+                text=True, encoding="utf-8", errors="replace", timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if proc.returncode == 0 and "agov-posix-ok" in (proc.stdout or ""):
+            return cand
+    return None
+
+
 def probe_template_exit_guards(target: Path, wb_path: Path, parent: Path) -> None:
     """T-030 回归断言：模板在 hook 脚本/解释器缺失时返回退出码 2；WorkBuddy 非受治理仓库仍放行。"""
     codex = json.loads((target / ".codex" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
@@ -321,7 +369,7 @@ def probe_template_exit_guards(target: Path, wb_path: Path, parent: Path) -> Non
         raise CiError("T-030 模板退出码断言失败（%s）：实际 %d，输出 %s" % (
             label, rc, (out or "").strip()[-160:]))
 
-    bash = shutil.which("bash")
+    bash = _find_posix_bash()
     if bash:
         def run_bash(cmd, cwd, path_value=None):
             env = dict(os.environ)
@@ -345,6 +393,10 @@ def probe_template_exit_guards(target: Path, wb_path: Path, parent: Path) -> Non
         rc, out = run_bash(wb_cmd, governed, str(nobin))
         if rc != 2:
             fail("WorkBuddy 缺解释器", rc, out)
+    elif os.name == "nt":
+        print("  [skip] 未找到可用 POSIX bash（已排除 WSL bash.exe），跳过 T-030 POSIX 模板探针")
+    else:
+        raise CiError("未找到 POSIX bash，无法执行 T-030 POSIX 模板探针")
 
     ps_exe = shutil.which("powershell") if os.name == "nt" else None
     if not ps_exe and os.name == "nt":
