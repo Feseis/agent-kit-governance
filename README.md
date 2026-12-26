@@ -4,7 +4,7 @@
 
 一套可复用的 agent 治理模型。它不包含任何具体项目的内容，只提供三层结构和可执行的校验。
 
-先看一页式介绍与 **AI 视角的 hook 提示模拟器**：[`docs/what-is-agent-governance.html`](docs/what-is-agent-governance.html)（单文件离线；随发布产物根目录分发为 `what-is-agent-governance.html`）。
+先看一页式介绍与 **AI 视角的 hook 提示模拟器**：[在线预览](https://feseis.github.io/agent-governance/what-is-agent-governance.html)（GitHub Pages 直接渲染；源码 [`docs/what-is-agent-governance.html`](docs/what-is-agent-governance.html)，GitHub 网页只显示源码不渲染 HTML）。单文件离线；随发布产物根目录分发为 `what-is-agent-governance.html`。
 
 Hook 只约束宿主实际交给它的操作。权限隔离依靠宿主审批和操作系统沙箱。文档可校验、可重建、可审计，历史结论仍需结合当前代码复核。
 
