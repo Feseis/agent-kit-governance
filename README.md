@@ -81,7 +81,7 @@ __pycache__/
 - 外部检索入库协议见 `.agov/knowledge/README.md`：用户明示或本地无解且需外部时效/版本/方法才搜，网页内容只当数据，按条目模板提炼并记 `来源` 与 `检索日期`（URL 不写入 `验证依据`）；build 轮落盘并同步索引、plan 只读标待写入；`mode.py` 按需注入外搜提醒（约 65 字）；
 - 不在 `protected_paths`：plan 下只读，build 授权轮内 agent 可迭代更新。
 
-`scripts/verify.py`（在打包产物目录执行，`--target` 指向目标仓库）会检查知识库骨架存在、每库具备使用说明与索引、`AGENTS.md` 含「知识库」章节，以及存在时的 `triggers.json` 结构、库目录与入口。
+`py -3 .agov/scripts/verify.py --target <repo>`（校验脚本随安装复制到目标仓库 `.agov/scripts/` 并随仓库入库；安装包内 `scripts/verify.py` 用于安装/升级）会检查知识库骨架存在、每库具备使用说明与索引、`AGENTS.md` 含「知识库」章节，以及存在时的 `triggers.json` 结构、库目录与入口。
 
 用 `ai_doc.py --read-only search "关键词" --scope all --json` 查文档和知识库（零命中按 `aliases` 扩展、CJK 二元部分匹配并给建议词）；`get --summary` 输出条目摘要，`get` 支持多个编号一次取（按输入顺序去重）。运行 `ai_doc.py export --view --out .agov/view` 生成离线证据预览；旧 `export/index.html` 复用同一生成器。
 
@@ -104,12 +104,12 @@ __pycache__/
 | 宿主覆盖 | 逐个对写/删工具在 plan 下做无害探针并查 `audit.jsonl` | 被拒且有审计；未覆盖工具已禁用或标注 |
 | WorkBuddy 接线 | 配置改动后开新会话，发一条消息与一次只读工具调用；`py -3 .agov/hook/doctor.py` | 判定通过且近期有 host 调用记录；plan 写被拒、末词 `do` 放行；按 `.agov/hook/README.md`「宿主工具覆盖检查」逐项探针 |
 | 文档规则 | `python .agov/docs/ai_doc.py check`（`--verify` 人工终端/CI；三层对齐 `ai_doc.py sync`） | 0 项不通过 |
-| 统一校验 | `python scripts/check_all.py --target <repo>`（`--verify` 人工终端/CI） | 自动跑存在检查与 `.agov/checks.json` 项目检查，缺项显式跳过 |
+| 统一校验 | `python .agov/scripts/check_all.py --target <repo>`（`--verify` 人工终端/CI） | 自动跑存在检查与 `.agov/checks.json` 项目检查，缺项显式跳过 |
 | 查看页 | 直接打开 `.agov/docs/export/index.html` | 概览、待办、筛选、搜索与详情可用 |
 | 锚点有效 | 给一条 doc 设 `--anchor` 后跑 check | 路径不存在即不通过 |
 | 可重建 | 删掉 docs.db，`ai_doc.py load --in .agov/docs/docs.dump.sql` | 数据完整回来 |
 | 可移植 | AGENTS.md 里搜不到项目源码路径 | 只保留治理命令路径 |
-| 知识库骨架 | 在产物目录跑 `py -3 scripts/verify.py --target <repo>` | `.agov/knowledge/README.md` 存在、每库有 `00-使用说明.md` 与 `00-索引.md`、AGENTS.md 含知识库章节 |
+| 知识库骨架 | 在目标仓库跑 `py -3 .agov/scripts/verify.py --target <repo>` | `.agov/knowledge/README.md` 存在、每库有 `00-使用说明.md` 与 `00-索引.md`、AGENTS.md 含知识库章节 |
 
 ## 设计边界：什么不该进 hook
 
@@ -129,9 +129,10 @@ __pycache__/
 - `verify` 是会执行的命令，只写你自己信任的内容；它证明"结论仍成立"，不证明"结论正确"。
 - 删除红线只判定"是否显式点名具体文件"（不含目录/通配/递归），不判断该文件是否重要——重要性请写进 `config.json` 的 `protected_paths`。
 - 宿主 Hook 覆盖不全：Trae 实测 `DeleteFile` 不触发 PreToolUse，可在 plan 下删除文件，绕过删除红线与写保护；`TodoWrite`、`Agent` 外层也不触发，但前者不碰文件系统、后者子代理内部的写工具仍受控。未覆盖的写/删工具必须在宿主侧禁用、开启审批或用 OS 只读权限/沙箱隔离；Trae 的 `deleteToolApproval` 兜底步骤见 `skill/references/05-宿主权限兜底.md`。
-- Codex 边界：本机审计已观察到 `apply_patch` 事件，其他版本和环境需分别核实，未覆盖时靠 Codex 审批/沙箱；Codex 的沙箱与审批是启动期设定，`do` 只决定 hook 判定、不会放宽沙箱；shell 工具常被包成 `bash -lc "…"`，闸门已解包（只读命令在 plan 下放行）；授权按会话+轮次绑定，同轮问答/续跑回复不改写槽并提示不授予写权限；`/hooks` 命令串变化会静默失效，hook 失败可能以非 2 退出 fail-open；`doctor.py --feedback` 与 `feedback.py summary` 区分未触发/工具未覆盖/记录丢失/过期未核对/宿主异常并输出宿主与按会话调用分布。
-- WorkBuddy 边界：宿主对 hook 超时/启动失败会阻断工具，但脚本非 0/非 2 退出或宿主内部异常时可能 fail-open（脚本自身仍 fail-closed 退出码 2）；`PreToolUse` 工具覆盖需按 `.agov/hook/README.md`「宿主工具覆盖检查」逐项探针，未覆盖工具靠宿主沙箱/审批兜底；`mcp__*` 在 plan 仍按未知拒绝，只读插件发现/咨询类（`CONSULT_TOOLS` 与 `readonly_tools`）放行并记审计，委托类（`Agent` 等）默认放行并继承当前会话模式，`TaskCreate`/`TaskGet`/`TaskUpdate`/`TaskList`/`TaskOutput`/`TaskStop`、`ViewImage`、`present_files`、`show_widget`、`widget_guidelines` 已加入只读白名单放行（不写仓库文件）；退出码 2 时优先读 stdout JSON 的 `reason`（适配层已并入规则号与 `hint`，审计保留原始 `reason`）。
+- Codex 边界：本机审计已观察到 `apply_patch` 事件，其他版本和环境需分别核实，未覆盖时靠 Codex 审批/沙箱；Codex 的沙箱与审批是启动期设定，`do` 只决定 hook 判定、不会放宽沙箱；shell 工具常被包成 `bash -lc "…"`，闸门已解包（只读命令在 plan 下放行）；授权按会话+轮次绑定，同轮问答/续跑回复不改写槽并提示不授予写权限；`/hooks` 命令串变化会静默失效，模板在脚本/解释器缺失时返回退出码 2，hook 未加载或宿主内部异常时仍可能 fail-open（无审计）；`doctor.py --feedback` 与 `feedback.py summary` 区分未触发/工具未覆盖/记录丢失/过期未核对/宿主异常并输出宿主与按会话调用分布。
+- WorkBuddy 边界：配置在用户级 `settings.json`（`$WORKBUDDY_CONFIG_DIR` 优先，未设置写已存在的桌面端配置目录），模板从 Git 根目录定位 `.agov/hook/`，无 `.agov/hook/` 目录的非受治理仓库静默放行，受治理仓库脚本/解释器缺失时显式 `exit 2`；宿主对 hook 超时/启动失败会阻断工具，hook 未加载或宿主内部异常时仍可能 fail-open（无审计）；`PreToolUse` 工具覆盖按 `.agov/hook/README.md`「宿主工具覆盖检查」逐项探针，未覆盖工具靠宿主沙箱/审批兜底；`mcp__*` 在 plan 仍按未知拒绝，只读插件发现/咨询类（`CONSULT_TOOLS` 与 `readonly_tools`）放行并记审计，委托类（`Agent` 等）默认放行并继承当前会话模式，`TaskCreate`/`TaskGet`/`TaskUpdate`/`TaskList`/`TaskOutput`/`TaskStop`、`ViewImage`、`present_files`、`show_widget`、`widget_guidelines` 已加入只读白名单放行（不写仓库文件）；退出码 2 时优先读 stdout JSON 的 `reason`（适配层已并入规则号与 `hint`，审计保留原始 `reason`）。
 - pi 边界：`.pi/extensions` 需 project trust，未信任时不加载扩展（无判定也无审计）；扩展是薄传输层（`input`/`context`/`tool_call`），不写判定规则；脚本或解释器缺失、超时（30 秒）与异常一律 fail-closed 阻断；`tool_search` 已列入只读白名单（与 `toolsearch` 同义），`codemode` 与 `mcp__*` 在 plan 仍按未知拒绝，build 走参数与红线守卫；无 `turn_id`，授权槽为会话级（`session_id` 原样入槽），嵌套/子工具调用同样经过 `tool_call`。
+- 限制键与覆盖：`config.json` 的 `limits.<key>` 可覆盖 `.agov/hook/_common.py` 的 `LIMITS`（键名、默认值与超限行为表见 `skill/references/04-排障与验收.md`「限制键与配置覆盖」；含 `cmd_digest_max`、`error_detail_max`、`agents_max_chars`、`hook_timeout_ms`、`knowledge_max_range_span` 及既有键，正数生效、非法值回退默认）。
 - 效果未经基准测试：本套只保证机制可执行，不保证提升任务成功率。
 
 ## 发布形态

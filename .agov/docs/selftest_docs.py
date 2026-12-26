@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import importlib.util
 import io
 import json
 import shutil
@@ -57,6 +58,23 @@ def reset_export():
     export_dir = TMP / "export"
     if export_dir.exists():
         shutil.rmtree(export_dir)
+
+
+def clear_export_md():
+    """清空导出目录中的旧 md 镜像（保留目录本身）。"""
+    export_dir = TMP / "export"
+    if export_dir.exists():
+        for old in export_dir.glob("*.md"):
+            old.unlink()
+
+
+def section_headings(doc_id="D-001"):
+    conn = A.connect()
+    try:
+        return [r["heading"] for r in A.rows(
+            conn, "SELECT heading FROM section WHERE doc_id=? ORDER BY seq", (doc_id,))]
+    finally:
+        conn.close()
 
 
 def seed(**over):
@@ -259,9 +277,7 @@ def _():
 def _():
     seed()
     export_dir = TMP / "export"
-    if export_dir.exists():
-        for old in export_dir.glob("*.md"):
-            old.unlink()
+    clear_export_md()
     code, out = run(A.cmd_export, out=None)
     eq(code, 0, out)
     for path in (A.DUMP, export_dir / "D-001.md"):
@@ -278,31 +294,23 @@ def _():
 def _():
     seed()
 
-    def headings():
-        conn = A.connect()
-        try:
-            return [r["heading"] for r in A.rows(
-                conn, "SELECT heading FROM section WHERE doc_id=? ORDER BY seq", ("D-001",))]
-        finally:
-            conn.close()
-
     code, out = run(A.cmd_edit, id="D-001", section="附录", text="a",
                     from_file=None, after=None, before=None, create=True,
                     no_dump=False)
     eq(code, 0, out)
-    eq(headings(), ["背景", "决策", "附录"], "默认追加（--create）")
+    eq(section_headings(), ["背景", "决策", "附录"], "默认追加（--create）")
 
     code, out = run(A.cmd_edit, id="D-001", section="证据", text="b",
                     from_file=None, after="背景", before=None, create=False,
                     no_dump=False)
     eq(code, 0, out)
-    eq(headings(), ["背景", "证据", "决策", "附录"], "--after 隐含新建")
+    eq(section_headings(), ["背景", "证据", "决策", "附录"], "--after 隐含新建")
 
     code, out = run(A.cmd_edit, id="D-001", section="前置", text="c",
                     from_file=None, after=None, before="背景", create=False,
                     no_dump=False)
     eq(code, 0, out)
-    eq(headings(), ["前置", "背景", "证据", "决策", "附录"], "--before 隐含新建")
+    eq(section_headings(), ["前置", "背景", "证据", "决策", "附录"], "--before 隐含新建")
 
     code, out = run(A.cmd_edit, id="D-001", section="X", text="x",
                     from_file=None, after="不存在", before=None, create=False,
@@ -319,25 +327,17 @@ def _():
 def _():
     seed()
 
-    def headings():
-        conn = A.connect()
-        try:
-            return [r["heading"] for r in A.rows(
-                conn, "SELECT heading FROM section WHERE doc_id=? ORDER BY seq", ("D-001",))]
-        finally:
-            conn.close()
-
     code, out = run(A.cmd_edit, id="D-001", section="新节", text="x",
                     from_file=None, after=None, before=None, create=False,
                     no_dump=False)
     eq(code, 2, "未知章节无 --create 应失败")
-    eq(headings(), ["背景", "决策"], "不应留下未提交插入")
+    eq(section_headings(), ["背景", "决策"], "不应留下未提交插入")
 
     code, out = run(A.cmd_edit, id="D-001", section="新节", text="   \n ",
                     from_file=None, after=None, before=None, create=True,
                     no_dump=False)
     eq(code, 2, "空白正文新建应失败")
-    eq(headings(), ["背景", "决策"], "空白新建不应插入")
+    eq(section_headings(), ["背景", "决策"], "空白新建不应插入")
 
     empty = TMP / "empty-body.txt"
     empty.write_text(" \n\n", encoding="utf-8")
@@ -355,13 +355,13 @@ def _():
                     from_file=None, after=None, before=None, create=True,
                     no_dump=False)
     eq(code, 0, out)
-    eq(headings(), ["背景", "决策", "新节"], "--create 新建")
+    eq(section_headings(), ["背景", "决策", "新节"], "--create 新建")
 
     code, out = run(A.cmd_edit, id="D-001", section="背景", text="正文",
                     from_file=None, after="决策", before=None, create=False,
                     no_dump=False)
     eq(code, 0, out)
-    eq(headings(), ["背景", "决策", "新节"], "已存在章节忽略位置")
+    eq(section_headings(), ["背景", "决策", "新节"], "已存在章节忽略位置")
     if "忽略" not in out:
         raise AssertionError("已存在章节带 --after 应有提示：%s" % out)
 
@@ -426,9 +426,7 @@ def _():
         raise AssertionError("age_days 应为正整数：%r" % data["todos"][0])
 
     export_dir = TMP / "export"
-    if export_dir.exists():
-        for old in export_dir.glob("*.md"):
-            old.unlink()
+    clear_export_md()
     code, out = run(A.cmd_export, out=None)
     eq(code, 0, out)
     idx = export_dir / A.EXPORT_INDEX
@@ -1276,12 +1274,64 @@ def _():
             raise AssertionError("普通 brief 文本缺少挂起与 target：%s" % out)
     reset_export()
 
+    # 新会话摘要上限：默认 400，可由状态目录 config.json 的 limits.brief_max 覆盖
+    long_todo = "很长的待办标题" * 12
+    long_recent = "最近更新的文档标题" * 10
+    index_text = "## 待办\n" + "\n".join(
+        "- [T-%03d](T-%03d.md) %s-%d" % (i, i, long_todo, i) for i in range(1, 9)
+    ) + "\n## 最近更新\n" + "\n".join(
+        "- [D-%03d](D-%03d.md) %s-%d" % (i, i, long_recent, i) for i in range(1, 4))
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        git_state = root / ".git" / "agent-governance"
+        git_state.mkdir(parents=True)
+        state_dir = root / ".agov" / "state"
+        state_dir.mkdir(parents=True)
+        cfg = git_state / "config.json"
+        with patch.object(A, "ROOT", root):
+            summary = A.brief_summary_from_index(index_text)
+            eq(len(summary), 400, "默认 brief 上限 400")
+            eq(A.brief_summary_limit(), 400, "默认生效上限")
+            full = None
+            cfg.write_text(json.dumps({"limits": {"brief_max": 50}}), encoding="utf-8")
+            eq(A.brief_summary_limit(), 50, "git 状态目录 limits.brief_max 覆盖")
+            eq(A.brief_summary_from_index(index_text), summary[:50], "覆盖后按 50 截断")
+            cfg.write_text(json.dumps({"limits": {"brief_max": 10000}}), encoding="utf-8")
+            full = A.brief_summary_from_index(index_text)
+            eq(len(full) > 400, True, "上限调大可返回完整摘要")
+            eq(full.startswith(summary), True, "截断前缀一致")
+            for invalid in (0, -1, "500", True, 1.5):
+                cfg.write_text(json.dumps({"limits": {"brief_max": invalid}}), encoding="utf-8")
+                eq(A.brief_summary_limit(), 400, "非法覆盖值回退默认：%r" % (invalid,))
+            cfg.write_text("{broken", encoding="utf-8")
+            eq(A.brief_summary_limit(), 400, "损坏 config 回退默认")
+            cfg.unlink()
+            shutil.rmtree(root / ".git")
+            (state_dir / "config.json").write_text(
+                json.dumps({"limits": {"brief_max": 250.0}}), encoding="utf-8")
+            eq(A.brief_summary_limit(), 250, "无 .git 时回退 .agov/state 的合法覆盖")
+            eq(len(A.brief_summary_from_index(index_text)), 250, "回退路径按 250 截断")
+            eq(A.brief_summary_from_index(index_text), full[:250], "回退截断前缀一致")
 
-@case("31 check_knowledge 提示硬契约单一真源并校验 triggers aliases")
+    # 与 hook LIMITS.brief_max 单一真源一致性（mode.py 使用同一读取器）
+    hook_common = HERE.parent / "hook" / "_common.py"
+    if hook_common.is_file():
+        spec = importlib.util.spec_from_file_location("_selftest_common", str(hook_common))
+        common = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(common)
+        eq(A.BRIEF_SUMMARY_MAX_DEFAULT, common.LIMITS.get("brief_max"),
+           "ai_doc 默认上限与 hook LIMITS.brief_max 一致")
+        eq(A.brief_summary_limit(HERE.parents[1]), common.limit("brief_max"),
+           "ai_doc 与 mode.py 使用同一限制读取器")
+
+
+@case("31 check_knowledge 单一真源/triggers/范围上限与 check_all --strict 升级")
 def _():
-    script = HERE.parents[1] / "skill" / "scripts" / "check_knowledge.py"
-    if not script.is_file():
-        return                      # 已安装仓库不含 scripts/，在源仓库覆盖该用例
+    candidates = (HERE.parent / "scripts" / "check_knowledge.py",          # 已安装目标：.agov/scripts/
+                  HERE.parents[1] / "skill" / "scripts" / "check_knowledge.py")  # 源仓库
+    script = next((p for p in candidates if p.is_file()), None)
+    if script is None:
+        return                      # 两处都没有脚本时跳过（不在校验范围内）
     with tempfile.TemporaryDirectory() as directory:
         repo = Path(directory)
         (repo / ".agov" / "knowledge").mkdir(parents=True)
@@ -1326,6 +1376,86 @@ def _():
                               capture_output=True, text=True, encoding="utf-8",
                               errors="replace")
         eq(proc.returncode, 1, "--strict 下零匹配告警应失败：%s" % proc.stdout)
+
+    def run_knowledge(target, *extra):
+        return subprocess.run([sys.executable, str(script), "--target", str(target)] + list(extra),
+                              capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+    # 索引条目范围跨度上限可配：默认 1000，状态目录 config.json limits.knowledge_max_range_span 覆盖
+    with tempfile.TemporaryDirectory() as directory:
+        repo = Path(directory)
+        lib = repo / ".agov" / "knowledge" / "range"
+        lib.mkdir(parents=True)
+        (lib / "01-rules.md").write_text(
+            "# 规则\n\n" + "\n".join("## Item %d\n\n正文" % n for n in range(1, 5)),
+            encoding="utf-8")
+        index = lib / "00-索引.md"
+        state = repo / ".git" / "agent-governance"
+        state.mkdir(parents=True)
+        cfg = state / "config.json"
+        cfg.write_text(json.dumps({"limits": {"knowledge_max_range_span": 2}}), encoding="utf-8")
+        index.write_text("# 索引\n\n- 条目映射：编号\n- 条目编号：1–3\n", encoding="utf-8")
+        proc = run_knowledge(repo)
+        eq(proc.returncode, 0, "跨度等于上限应允许：%s" % (proc.stdout + proc.stderr))
+        index.write_text("# 索引\n\n- 条目映射：编号\n- 条目编号：1–4\n", encoding="utf-8")
+        proc = run_knowledge(repo)
+        eq(proc.returncode, 1, "跨度超上限应失败：%s" % proc.stdout)
+        if "跨度 3" not in proc.stdout or "上限 2" not in proc.stdout:
+            raise AssertionError("超限报错应带实际跨度与上限：%s" % proc.stdout)
+        # 非法覆盖值回退默认 1000；跨度 1001 拒绝并报实际上限
+        cfg.write_text(json.dumps({"limits": {"knowledge_max_range_span": 0}}), encoding="utf-8")
+        index.write_text("# 索引\n\n- 条目映射：编号\n- 条目编号：1–1002\n", encoding="utf-8")
+        proc = run_knowledge(repo)
+        eq(proc.returncode, 1, "非法覆盖回退默认上限后超限应失败：%s" % proc.stdout)
+        if "跨度 1001" not in proc.stdout or "上限 1000" not in proc.stdout:
+            raise AssertionError("回退默认上限应报 1000：%s" % proc.stdout)
+
+    # check_all --strict：缺失/跳过升级失败，check_knowledge 透传 --strict，tier=manual 仍跳过
+    check_all = next((p for p in (HERE.parent / "scripts" / "check_all.py",
+                                  HERE.parents[1] / "skill" / "scripts" / "check_all.py")
+                      if p.is_file()), None)
+    if check_all is not None:
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            target, fake = base / "target", base / "skill"
+            (fake / "scripts").mkdir(parents=True)
+            (fake / "SKILL.md").write_text("# fake skill\n", encoding="utf-8")
+            record = base / "argv.json"
+            (fake / "scripts" / "check_knowledge.py").write_text(
+                "import json, sys\nfrom pathlib import Path\n"
+                "Path(%s).write_text(json.dumps(sys.argv[1:], ensure_ascii=False), encoding='utf-8')\n"
+                % json.dumps(str(record)), encoding="utf-8")
+            (target / ".agov" / "hook").mkdir(parents=True)
+            (target / ".agov" / "docs").mkdir(parents=True)
+            (target / ".agov" / "knowledge").mkdir(parents=True)
+            (target / ".agov" / "hook" / "selftest.py").write_text("print('hook ok')\n", encoding="utf-8")
+            (target / ".agov" / "docs" / "selftest_docs.py").write_text("print('docs ok')\n", encoding="utf-8")
+            (target / ".agov" / "checks.json").write_text(json.dumps({
+                "version": 1,
+                "checks": [{"name": "manual-e2e", "command": "exit 1", "tier": "manual"}],
+            }), encoding="utf-8")
+
+            def run_all(*extra):
+                return subprocess.run(
+                    [sys.executable, str(check_all), "--target", str(target),
+                     "--skill-dir", str(fake)] + list(extra),
+                    capture_output=True, text=True, encoding="utf-8", errors="replace")
+
+            proc = run_all()
+            eq(proc.returncode, 0, "check_all 默认缺失仅跳过：%s" % (proc.stdout + proc.stderr))
+            if "通过 4 / 失败 0 / 跳过 3" not in proc.stdout:
+                raise AssertionError("check_all 默认汇总异常：%s" % proc.stdout)
+            eq(json.loads(record.read_text(encoding="utf-8")), ["--target", str(target)],
+               "默认不向 check_knowledge 透传 --strict")
+            proc = run_all("--strict")
+            eq(proc.returncode, 1, "check_all --strict 缺失项应失败：%s" % proc.stdout)
+            if "通过 4 / 失败 2 / 跳过 1" not in proc.stdout:
+                raise AssertionError("check_all --strict 汇总异常：%s" % proc.stdout)
+            manual_line = next((ln for ln in proc.stdout.splitlines() if "manual-e2e" in ln), "")
+            if not manual_line.startswith("SKIP"):
+                raise AssertionError("check_all --strict 不应把 tier=manual 当失败：%s" % proc.stdout)
+            eq(json.loads(record.read_text(encoding="utf-8")),
+               ["--target", str(target), "--strict"], "check_all 向 check_knowledge 透传 --strict")
 
 
 @case("32 统一路径路由覆盖迁移正例、排除负例和旧动作")

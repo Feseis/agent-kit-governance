@@ -656,23 +656,19 @@ function renderDocList(parent, list, options = {}) {
     el("p", options.empty || "没有匹配文档；试试清空筛选或搜索编号/关键词。", parent, "empty");
     return;
   }
+  const renderRow = doc => {
+    const hit = hitsById ? hitsById.get(doc.id) : null;
+    docRow(parent, doc, {words, snippet: hit ? hit.snippet : "", sections: hit ? hit.sections : null,
+      seq: hit && hit.primary ? hit.primary.seq : (options.todoJump ? (indexById.get(doc.id) || {}).nextSeq : null),
+      nextStep: options.nextStep});
+  };
   if (group === "none") {
-    for (const doc of list) {
-      const hit = hitsById ? hitsById.get(doc.id) : null;
-      docRow(parent, doc, {words, snippet: hit ? hit.snippet : "", sections: hit ? hit.sections : null,
-        seq: hit && hit.primary ? hit.primary.seq : (options.todoJump ? (indexById.get(doc.id) || {}).nextSeq : null),
-        nextStep: options.nextStep});
-    }
+    list.forEach(renderRow);
     return;
   }
   for (const [name, values] of groupDocs(list, group)) {
     el("h3", name + "（" + values.length + "）", parent, "group-title");
-    for (const doc of values) {
-      const hit = hitsById ? hitsById.get(doc.id) : null;
-      docRow(parent, doc, {words, snippet: hit ? hit.snippet : "", sections: hit ? hit.sections : null,
-        seq: hit && hit.primary ? hit.primary.seq : (options.todoJump ? (indexById.get(doc.id) || {}).nextSeq : null),
-        nextStep: options.nextStep});
-    }
+    values.forEach(renderRow);
   }
 }
 

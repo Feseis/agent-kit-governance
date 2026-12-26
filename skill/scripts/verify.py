@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """验收 agent-governance 是否装对。零依赖。
 
-用法：
-  python scripts/verify.py --target <repo>
+用法（安装后脚本位于目标仓库 .agov/scripts/）：
+  python .agov/scripts/verify.py --target <repo>
+  python scripts/verify.py --target <repo>       # 安装包目录/源仓库内同样可用
 退出码：0 全过 / 1 有不通过
 """
 from __future__ import annotations
@@ -187,10 +188,10 @@ def path_issues(target: Path, text: str) -> list:
             except (OSError, RuntimeError, ValueError):
                 pass
             if "agent-governance-installer/" in norm:
-                issues.append("AGENTS.md:%d 脚本引用不可达：%s（安装包目录未入库时可跳过，仅升级时临时复制产物）"
+                issues.append("AGENTS.md:%d 脚本引用不可达：%s（校验脚本随安装位于 .agov/scripts/，勿写安装包目录）"
                               % (n, raw))
             else:
-                issues.append("AGENTS.md:%d 脚本引用不可达：%s（上游脚本用 <agent-governance-installer> 占位并填相对路径）"
+                issues.append("AGENTS.md:%d 脚本引用不可达：%s（校验脚本随安装位于 .agov/scripts/，请重装/升级补齐）"
                               % (n, raw))
     return sorted(set(issues))
 
@@ -253,7 +254,8 @@ def main() -> int:
     p.add_argument("--skill-dir", default="",
                    help="技能包根目录（默认取 AGENT_GOVERNANCE_SKILL_DIR 或本脚本所在包）")
     args = p.parse_args()
-    skill_root = _paths.skill_root(getattr(args, "skill_dir", ""))
+    # 安装到目标仓库后脚本位于 .agov/scripts/：无技能包可依赖，只做目标仓库自检。
+    package = _paths.package_root(getattr(args, "skill_dir", ""))
 
     target = Path(args.target).expanduser().resolve()
     rows = []
@@ -262,7 +264,7 @@ def main() -> int:
         rows.append((name, bool(ok), detail))
 
     try:
-        inventory = installation.inspect(target, skill_root / "assets")
+        inventory = installation.inspect(target, (package / "assets") if package else None)
         record = inventory["record"]
         print("组件实装：")
         for name in installation.COMPONENTS:
@@ -294,6 +296,14 @@ def main() -> int:
             ".agov/hook/doctor.py", ".agov/docs/ai_doc.py", ".agov/docs/schema.sql"]
     missing = [n for n in need if not (target / n).exists()]
     check("规则层与资产层就位", not missing, "缺 " + ", ".join(missing) if missing else "")
+
+    scripts_need = [".agov/scripts/_paths.py", ".agov/scripts/_installation.py",
+                    ".agov/scripts/verify.py", ".agov/scripts/check_knowledge.py",
+                    ".agov/scripts/check_all.py"]
+    missing_scripts = [n for n in scripts_need if not (target / n).is_file()]
+    check("校验脚本 .agov/scripts 就位（随仓库入库）", not missing_scripts,
+          ("缺 " + ", ".join(missing_scripts) + "；请用新版 install.py 重装/升级补齐")
+          if missing_scripts else "安装包目录缺失时也可独立运行统一校验")
 
     upstream = target / ".agov" / "UPSTREAM.md"
     up_text = upstream.read_text(encoding="utf-8", errors="replace") if upstream.is_file() else ""
@@ -496,9 +506,9 @@ def main() -> int:
     # 4 自检（同时比对产物基线用例数，防止旧规则层被误判为已同步）
     selftest = target / ".agov" / "hook" / "selftest.py"
     if selftest.exists():
-        ref_self = skill_root / "assets" / ".agov" / "hook" / "selftest.py"
+        ref_self = (package / "assets" / ".agov" / "hook" / "selftest.py") if package else None
         baseline = None
-        if ref_self.is_file():
+        if ref_self is not None and ref_self.is_file():
             ref_text = ref_self.read_text(encoding="utf-8", errors="replace")
             baseline = len(re.findall(r"(?m)^@case\(", ref_text))
         if args.skip_selftest:
@@ -556,14 +566,15 @@ def main() -> int:
         print("%s  %-*s  %s" % ("PASS" if ok else "FAIL", width, name, detail))
 
     warnings = []
-    product_changelog = skill_root / "CHANGELOG.md"
-    target_changelog = target / ".agov" / "CHANGELOG.md"
-    prod_date = _top_changelog_date(product_changelog)
-    tgt_date = _top_changelog_date(target_changelog)
-    if prod_date and (not tgt_date or tgt_date < prod_date):
-        warnings.append(
-            "目标 .agov/CHANGELOG.md 顶部为 %s，落后于产物 %s；可用产物 scripts/install.py --only hook|docs --force 同步"
-            % (tgt_date or "缺失", prod_date))
+    if package is not None:
+        product_changelog = package / "CHANGELOG.md"
+        target_changelog = target / ".agov" / "CHANGELOG.md"
+        prod_date = _top_changelog_date(product_changelog)
+        tgt_date = _top_changelog_date(target_changelog)
+        if prod_date and (not tgt_date or tgt_date < prod_date):
+            warnings.append(
+                "目标 .agov/CHANGELOG.md 顶部为 %s，落后于产物 %s；可用产物 scripts/install.py --only hook|docs --force 同步"
+                % (tgt_date or "缺失", prod_date))
     dirty = _protected_dirty(target)
     if dirty:
         preview = "、".join(ln.strip() for ln in dirty[:5])
@@ -584,7 +595,7 @@ def main() -> int:
             warnings.append(
                 "AGENTS.md 工作流口径待对齐（%s）：请下游 AI 阅读 .agov/AGENTS.md.template 更新 AGENTS.md"
                 "（保留项目自有内容），详见 .agov/UPSTREAM.md「给下游 AI」" % "；".join(bits))
-    skill_dirty = _skill_repo_dirty(skill_root)
+    skill_dirty = _skill_repo_dirty(package) if package is not None else []
     if skill_dirty:
         warnings.append("技能包仓库工作树有未提交改动：%d 项（避免以未提交状态分发）" % len(skill_dirty))
     if warnings:

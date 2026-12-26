@@ -12,6 +12,9 @@
   python scripts/install.py --target <repo> --only hook    # 只更新 .agov/hook，不动 hooks.json/.gitignore/AGENTS.md
   python scripts/install.py --target <repo> --only hook,docs  # 只更新指定组件（hook/docs/knowledge）
   python scripts/install.py --target <repo> --append-agents  # 向已有 AGENTS.md 追加缺失章节
+
+所有模式都会把校验脚本同步到目标仓库 `.agov/scripts/`（verify.py、check_knowledge.py、check_all.py
+及依赖 _paths.py、_installation.py，随仓库入库，之后不依赖安装包目录）。
 """
 from __future__ import annotations
 
@@ -94,6 +97,8 @@ LEGACY_HOOK_COMMANDS = {
 }
 DEFAULT_HOSTS = "trae,codex,workbuddy,pi"
 PI_HOST = "pi"
+# 随安装复制到目标仓库 .agov/scripts/ 的校验脚本（含其实际 import 依赖；install.py 本身不复制）
+TARGET_SCRIPTS = ("_paths.py", "_installation.py", "verify.py", "check_knowledge.py", "check_all.py")
 
 
 def say(msg: str) -> None:
@@ -326,6 +331,30 @@ def copy_agent(target: Path, dry: bool, force: bool, only=None, publication=None
     return copied, skipped
 
 
+def copy_scripts(target: Path, dry: bool, publication=None) -> tuple:
+    """把校验脚本随安装复制到目标仓库 `.agov/scripts/`（随仓库入库；内容一致跳过保持幂等）。
+
+    返回 (copied, skipped, missing)；脚本内容一致即使 `--force` 也不重写。
+    """
+    src_dir = _paths.scripts_dir(HERE)
+    dst_dir = target / ".agov" / "scripts"
+    copied, skipped, missing = [], [], []
+    for name in TARGET_SCRIPTS:
+        src = src_dir / name
+        if not src.is_file():
+            missing.append(name)
+            continue
+        data = src.read_bytes()
+        out = dst_dir / name
+        old = out.read_bytes() if out.is_file() else None
+        if old == data:
+            skipped.append(name)
+            continue
+        copied.append(name)
+        put_file(target, out, data, dry, publication)
+    return copied, skipped, missing
+
+
 def merge_one_settings(path: Path, target: Path, host: str, ours: dict, dry: bool, publication=None) -> tuple:
     """把模板 hooks 合并进单个配置文件，返回 (状态说明, 是否写入)。"""
     external = host not in HOST_FILES
@@ -434,6 +463,29 @@ def _strip_adapter(cmd: str) -> str:
     return text
 
 
+def _is_previous_template(host: str, cmd: str) -> bool:
+    """识别旧版模板分发的命令（无“脚本/解释器缺失 exit 2”兜底），升级时原位替换为新模板。"""
+    text = str(cmd or "")
+    if host == "codex":
+        old_posix = text.startswith(
+            "root=$(git rev-parse --show-toplevel 2>/dev/null || pwd) && "
+            "AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=codex python3 -X utf8 "
+            "\"$root/.agov/hook/")
+        old_ps = (text.startswith("$root = git rev-parse --show-toplevel 2>$null; ")
+                  and "throw 'agent-governance requires Python 3.9+ on PATH'" in text
+                  and "$env:AGENT_GOVERNANCE_ADAPTER = 'codex'" in text)
+        return old_posix or old_ps
+    if host == "trae":
+        return (text.startswith("$root = git rev-parse --show-toplevel 2>$null; ")
+                and "throw 'agent-governance requires Python 3.9+ on PATH'" in text
+                and "$env:AGENT_GOVERNANCE_ADAPTER = 'trae'" in text)
+    if host == "workbuddy":
+        return ("AGENT_GOVERNANCE_ADAPTER=workbuddy" in text
+                and (text.startswith('root="${CODEBUDDY_PROJECT_DIR:-$(pwd)}"; root=$(git -C "$root"')
+                     or text.startswith("root=$(git rev-parse --show-toplevel 2>/dev/null || pwd); ")))
+    return False
+
+
 def merge_host_hook(host: str, event: str, bucket: list, group: dict) -> bool:
     """原位升级已分发的命令，保留同组的其他 hook 和用户配置；重复的旧分发条目收敛为一条。"""
     desired = group["hooks"][0]
@@ -453,7 +505,9 @@ def merge_host_hook(host: str, event: str, bucket: list, group: dict) -> bool:
         for entry in entries:
             if (isinstance(entry, dict) and entry.get("type") == "command"
                     and (entry.get("command") in known_commands
-                         or _strip_adapter(entry.get("command")) in known_norm)):
+                         or _strip_adapter(entry.get("command")) in known_norm
+                         or any(_is_previous_template(host, entry.get(field))
+                                for field in ("command", "commandWindows")))):
                 if matched is None:
                     matched = entry
                     kept_entries.append(entry)
@@ -582,7 +636,8 @@ def build_parser() -> argparse.ArgumentParser:
                         "（目标已有 .agov/hook/gate.py 时自动启用）")
     p.add_argument("--only", default="",
                    help="只更新指定组件（逗号分隔：hook,docs,knowledge）；"
-                        "跳过 hooks.json/.gitignore/AGENTS.md 与自检")
+                        "跳过 hooks.json/.gitignore/AGENTS.md 与自检（仍刷新 .agov/scripts/ 校验脚本"
+                        "与 UPSTREAM.md、AGENTS.md.template）")
     p.add_argument("--append-agents", action="store_true",
                    help="已存在 AGENTS.md 时追加缺失章节（默认不改原文）")
     p.add_argument("--no-verify", action="store_true")
@@ -646,7 +701,13 @@ def migrate_legacy(target: Path, dry: bool) -> str:
 def main() -> int:
     args = build_parser().parse_args()
     global HERE, ASSETS
-    HERE = _paths.skill_root(getattr(args, "skill_dir", ""))
+    package = _paths.package_root(getattr(args, "skill_dir", ""))
+    if package is None:
+        say("安装源缺失：install.py 需在技能包（打包产物目录或源仓库 skill/）中执行")
+        say("  目标仓库 .agov/scripts/install.py 只是随仓库存档的副本，不用于安装/升级。")
+        say("  请先打包：py -3 tools/package.py --to ..\\agent-governance-installer")
+        return 2
+    HERE = package
     ASSETS = HERE / "assets"
 
     target = Path(args.target).expanduser().resolve()
@@ -697,7 +758,9 @@ def main() -> int:
     copy_only = ["hook", "docs"] if upgrade else (only or None)
     copy_force = args.force or upgrade
     if only:
-        say("模式：--only %s（只更新这些组件，跳过 hooks.json/.gitignore/AGENTS.md，仍刷新 .agov/UPSTREAM.md）" % ",".join(only))
+        say("模式：--only %s（只更新这些组件，跳过 hooks.json/.gitignore/AGENTS.md，"
+            "仍刷新 .agov/scripts/ 校验脚本、.agov/UPSTREAM.md 与 .agov/AGENTS.md.template）"
+            % ",".join(only))
     elif upgrade:
         say("模式：升级（刷新 .agov/hook 与 .agov/docs，保留 .agov/knowledge、AGENTS.md 原文与 .gitignore；全宿主接线统一更新）")
     plan = installation.Publication(target)
@@ -713,6 +776,17 @@ def main() -> int:
         return 2
     if skipped:
         say("  跳过 %d 个已存在文件（--force 可覆盖）" % len(skipped))
+
+    scripts_copied, scripts_skipped, scripts_missing = copy_scripts(
+        target, args.dry_run, plan)
+    if scripts_missing:
+        say("安装源缺少校验脚本：%s（请用重新打包的产物）" % "、".join(scripts_missing))
+        return 2
+    say("  .agov/scripts/（校验脚本，随仓库入库）：复制 %d 个文件%s" % (
+        len(scripts_copied),
+        "，%d 个已一致跳过" % len(scripts_skipped) if scripts_skipped else ""))
+    for name in scripts_copied:
+        say("    + .agov/scripts/%s" % name)
 
     say("\n[2/5] 接入清单与工作流参考（.agov/UPSTREAM.md、.agov/AGENTS.md.template）")
     upstream_result, upstream_changed = ensure_upstream(
@@ -781,6 +855,8 @@ def main() -> int:
         if agents_result.startswith(("已生成", "已追加")):
             changed.append("AGENTS.md")
 
+    if scripts_copied and ".agov" not in changed and ".agov/scripts" not in changed:
+        changed.append(".agov/scripts")
     if upstream_changed and ".agov" not in changed and ".agov/UPSTREAM.md" not in changed:
         changed.append(".agov" if (not only and copied) else ".agov/UPSTREAM.md")
     if agents_ref_changed and ".agov" not in changed and ".agov/AGENTS.md.template" not in changed:
@@ -825,7 +901,8 @@ def main() -> int:
 
     if only:
         say("\n下一步：")
-        say("  1. 更新 hook 后跑 python .agov/hook/selftest.py 与 doctor.py 确认")
+        say("  1. 更新 hook 后跑 python .agov/hook/selftest.py 与 doctor.py 确认；"
+            "目标仓库自带校验脚本：py -3 .agov/scripts/verify.py --target .")
         say("  2. 让下游 AI 阅读 .agov/UPSTREAM.md 与 .agov/AGENTS.md.template 对齐 AGENTS.md 工作流"
             "（安装器不覆盖项目自有 AGENTS.md）；按 .agov/CHANGELOG.md 当前条目完成同步"
             "（--force 时 CHANGELOG.md 已同步）")

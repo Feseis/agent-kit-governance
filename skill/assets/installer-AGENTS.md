@@ -26,7 +26,7 @@ agent-governance-installer：`agent-governance` 的可安装分发包（由上�
 | `README.md` | 包定位、目录地图、安装/升级步骤、文件归属与上下游边界 |
 | `SKILL.md` / `使用说明书.md` | 治理模型说明与完整使用说明、细控命令行 |
 | `references/` | 共享协议细则（不随安装进入目标仓库） |
-| `scripts/` | 安装、校验与知识库检查脚本（不随安装进入目标仓库） |
+| `scripts/` | 安装、校验与知识库检查脚本（校验脚本随 install 复制到目标仓库 `.agov/scripts/` 入库；安装包内副本用于安装/升级） |
 | `assets/` | 安装模板与资产（`.agov/`、宿主 hooks、AGENTS/UPSTREAM 模板、SNAPSHOT）；安装时把 `AGENTS.md.template` 同时写入目标 `.agov/AGENTS.md.template` 作只读工作流参考，并在 `.agov/UPSTREAM.md` 写入给下游 AI 的 AGENTS.md 对齐待办 |
 | `CHANGELOG.md` | 版本、改动与升级动作 |
 | `what-is-agent-governance.html` | 对外标识页 |

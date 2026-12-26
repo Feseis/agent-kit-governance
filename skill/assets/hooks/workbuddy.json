@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=\"${CODEBUDDY_PROJECT_DIR:-$(pwd)}\"; root=$(git -C \"$root\" rev-parse --show-toplevel 2>/dev/null || printf '%s' \"$root\"); [ -f \"$root/.agov/hook/mode.py\" ] || exit 0; py=; for p in python3 python; do c=$(command -v \"$p\" 2>/dev/null); case \"$c\" in \"\"|*[Ww]indows[Aa]pps*) ;; *) py=\"$c\"; break;; esac; done; if [ -n \"$py\" ]; then AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=workbuddy \"$py\" -X utf8 \"$root/.agov/hook/mode.py\" set --stdin-json; else AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=workbuddy py -3 -X utf8 \"$root/.agov/hook/mode.py\" set --stdin-json; fi",
+            "command": "root=\"${CODEBUDDY_PROJECT_DIR:-$(pwd)}\"; root=$(git -C \"$root\" rev-parse --show-toplevel 2>/dev/null || printf '%s' \"$root\"); hook=\"$root/.agov/hook/mode.py\"; [ -d \"$root/.agov/hook\" ] || exit 0; [ -f \"$hook\" ] || { echo \"agent-governance: missing $hook\" >&2; exit 2; }; py=; for p in python3 python; do c=$(command -v \"$p\" 2>/dev/null); case \"$c\" in \"\"|*[Ww]indows[Aa]pps*) ;; *) py=\"$c\"; break;; esac; done; if [ -n \"$py\" ]; then AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=workbuddy \"$py\" -X utf8 \"$hook\" set --stdin-json; exit $?; fi; if command -v py >/dev/null 2>&1; then AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=workbuddy py -3 -X utf8 \"$hook\" set --stdin-json; exit $?; fi; echo \"agent-governance: python3/python/py not found on PATH\" >&2; exit 2",
             "timeout": 30
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=\"${CODEBUDDY_PROJECT_DIR:-$(pwd)}\"; root=$(git -C \"$root\" rev-parse --show-toplevel 2>/dev/null || printf '%s' \"$root\"); [ -f \"$root/.agov/hook/gate.py\" ] || exit 0; py=; for p in python3 python; do c=$(command -v \"$p\" 2>/dev/null); case \"$c\" in \"\"|*[Ww]indows[Aa]pps*) ;; *) py=\"$c\"; break;; esac; done; if [ -n \"$py\" ]; then AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=workbuddy \"$py\" -X utf8 \"$root/.agov/hook/gate.py\"; else AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=workbuddy py -3 -X utf8 \"$root/.agov/hook/gate.py\"; fi",
+            "command": "root=\"${CODEBUDDY_PROJECT_DIR:-$(pwd)}\"; root=$(git -C \"$root\" rev-parse --show-toplevel 2>/dev/null || printf '%s' \"$root\"); hook=\"$root/.agov/hook/gate.py\"; [ -d \"$root/.agov/hook\" ] || exit 0; [ -f \"$hook\" ] || { echo \"agent-governance: missing $hook\" >&2; exit 2; }; py=; for p in python3 python; do c=$(command -v \"$p\" 2>/dev/null); case \"$c\" in \"\"|*[Ww]indows[Aa]pps*) ;; *) py=\"$c\"; break;; esac; done; if [ -n \"$py\" ]; then AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=workbuddy \"$py\" -X utf8 \"$hook\"; exit $?; fi; if command -v py >/dev/null 2>&1; then AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=workbuddy py -3 -X utf8 \"$hook\"; exit $?; fi; echo \"agent-governance: python3/python/py not found on PATH\" >&2; exit 2",
             "timeout": 30
           }
         ]

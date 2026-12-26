@@ -250,6 +250,8 @@ def check_reachability(pkg: Path, target: Path) -> None:
         raise CiError("未定位 AGENTS.md 中不可达的脚本引用：%s" % missing_hits)
     if path_issues(target, 'py -3 "<agent-governance-installer>/scripts/check_knowledge.py" --target .'):
         raise CiError("占位写法 <agent-governance-installer> 被误报")
+    if path_issues(target, 'py -3 .agov/scripts/check_knowledge.py --target . --strict'):
+        raise CiError("目标仓库 .agov/scripts/ 内的校验脚本被误报为不可达")
     rel_line = 'py -3 "../agent-governance-installer/scripts/check_knowledge.py" --target .'
     if path_issues(target, rel_line):
         raise CiError("存在的相对安装包路径被误报")
@@ -300,6 +302,78 @@ def smoke_zipapp(pkg: Path, parent: Path) -> None:
     print("  通过（全新安装 + 升级保留 knowledge/AGENTS.md）")
 
 
+def probe_template_exit_guards(target: Path, wb_path: Path, parent: Path) -> None:
+    """T-030 回归断言：模板在 hook 脚本/解释器缺失时返回退出码 2；WorkBuddy 非受治理仓库仍放行。"""
+    codex = json.loads((target / ".codex" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
+    wb = json.loads(wb_path.read_text(encoding="utf-8"))["hooks"]
+    posix_cmd = codex["UserPromptSubmit"][0]["hooks"][0]["command"]
+    ps_cmd = codex["PreToolUse"][0]["hooks"][0]["commandWindows"]
+    wb_cmd = wb["UserPromptSubmit"][0]["hooks"][0]["command"]
+    empty = parent / "probe-empty"
+    governed = parent / "probe-governed"
+    nobin = parent / "probe-nobin"
+    for path in (empty, governed):
+        path.mkdir(parents=True, exist_ok=True)
+    (governed / ".agov" / "hook").mkdir(parents=True, exist_ok=True)
+    (governed / ".agov" / "hook" / "mode.py").write_text("print('probe')\n", encoding="utf-8")
+
+    def fail(label, rc, out):
+        raise CiError("T-030 模板退出码断言失败（%s）：实际 %d，输出 %s" % (
+            label, rc, (out or "").strip()[-160:]))
+
+    bash = shutil.which("bash")
+    if bash:
+        def run_bash(cmd, cwd, path_value=None):
+            env = dict(os.environ)
+            env.pop("CODEBUDDY_PROJECT_DIR", None)
+            if path_value is not None:
+                env["PATH"] = path_value
+            proc = subprocess.run([bash, "-c", cmd], cwd=str(cwd), env=env,
+                                  capture_output=True, text=True, encoding="utf-8",
+                                  errors="replace", timeout=60)
+            return proc.returncode, (proc.stderr or proc.stdout)
+
+        rc, out = run_bash(posix_cmd, empty)
+        if rc != 2:
+            fail("Codex POSIX 缺 hook 脚本", rc, out)
+        rc, out = run_bash(posix_cmd, governed, str(nobin))
+        if rc != 2:
+            fail("Codex POSIX 缺解释器", rc, out)
+        rc, out = run_bash(wb_cmd, empty)
+        if rc != 0:
+            fail("WorkBuddy 非受治理仓库应放行", rc, out)
+        rc, out = run_bash(wb_cmd, governed, str(nobin))
+        if rc != 2:
+            fail("WorkBuddy 缺解释器", rc, out)
+
+    ps_exe = shutil.which("powershell") if os.name == "nt" else None
+    if not ps_exe and os.name == "nt":
+        candidate = Path(os.environ.get("SystemRoot", r"C:\Windows")) / (
+            "System32/WindowsPowerShell/v1.0/powershell.exe")
+        ps_exe = str(candidate) if candidate.is_file() else None
+    if ps_exe:
+        def run_ps(cwd, path_value=None):
+            env = dict(os.environ, AGOV_PROBE_CMD=ps_cmd)
+            if path_value is not None:
+                env["PATH"] = path_value
+            proc = subprocess.run(
+                [ps_exe, "-NoProfile", "-NonInteractive", "-Command",
+                 "& ([scriptblock]::Create($env:AGOV_PROBE_CMD))"],
+                cwd=str(cwd), env=env, capture_output=True, text=True,
+                encoding="utf-8", errors="replace", timeout=60)
+            return proc.returncode, (proc.stderr or proc.stdout)
+
+        rc, out = run_ps(empty)
+        if rc != 2:
+            fail("Codex PowerShell 缺 hook 脚本", rc, out)
+        sysroot = os.environ.get("SystemRoot", r"C:\Windows")
+        restricted = r"%s\System32;%s\System32\WindowsPowerShell\v1.0" % (sysroot, sysroot)
+        rc, out = run_ps(governed, restricted)
+        if rc != 2:
+            raise CiError("T-030 模板退出码断言跳过或失败（Codex PowerShell 缺解释器）："
+                          "实际 %d，输出 %s" % (rc, (out or "").strip()[-160:]))
+
+
 def smoke_install(pkg: Path, parent: Path) -> None:
     target = parent / "target"
     target.mkdir(parents=True, exist_ok=True)
@@ -348,15 +422,33 @@ def smoke_install(pkg: Path, parent: Path) -> None:
     up_bytes = upstream.read_bytes()
     agents = target / "AGENTS.md"
     text = agents.read_text(encoding="utf-8")
-    if "<agent-governance-installer>" in text or "../agent-governance-installer/scripts/check_knowledge.py" not in text:
-        raise CiError("AGENTS.md 未回填技能包相对路径占位")
+    if ("<agent-governance-installer>" in text
+            or ".agov/scripts/check_knowledge.py" not in text):
+        raise CiError("AGENTS.md 命令表未指向随安装入库的 .agov/scripts/ 校验脚本")
+    scripts_dir = target / ".agov" / "scripts"
+    for name in ("_paths.py", "_installation.py", "verify.py",
+                 "check_knowledge.py", "check_all.py"):
+        if not (scripts_dir / name).is_file():
+            raise CiError("安装未把校验脚本复制到 .agov/scripts/：缺少 %s" % name)
+    for path in (".codex/hooks.json", ".trae/hooks.json"):
+        hooks = json.loads((target / path).read_text(encoding="utf-8"))["hooks"]
+        for event, groups in hooks.items():
+            for entry in groups[0].get("hooks", []):
+                for field in ("command", "commandWindows"):
+                    cmd = entry.get(field)
+                    if not isinstance(cmd, str):
+                        continue
+                    if "exit 2" not in cmd or "agent-governance requires Python 3.9+ on PATH" in cmd:
+                        raise CiError("%s %s.%s 缺少脚本/解释器缺失退出码 2 兜底" % (path, event, field))
     agents.write_text(re.sub(r"\{\{[^}]+\}\}", "demo", text), encoding="utf-8")
     gi = (target / ".gitignore").read_text(encoding="utf-8")
     if ".agov/view/" not in gi:
         raise CiError(".gitignore 未包含 .agov/view/")
     check_reachability(pkg, target)
     # 统一校验入口内部已覆盖 verify.py 的全部非自检检查（并显式跑两套自检），不再重复调 verify.py。
-    run("统一校验入口", [pkg / "scripts" / "check_all.py", "--target", target])
+    # 直接用目标仓库随安装入库的 .agov/scripts/ 执行，验证安装包目录不可依赖时仍可独立校验。
+    run("统一校验入口（目标仓库 .agov/scripts）",
+        [target / ".agov" / "scripts" / "check_all.py", "--target", target])
 
     hooks_path = target / ".codex" / "hooks.json"
     installed = json.loads(hooks_path.read_text(encoding="utf-8"))
@@ -371,6 +463,9 @@ def smoke_install(pkg: Path, parent: Path) -> None:
         entries = wb_hooks.get(event, [{}])[0].get("hooks", [])
         if not entries or "AGENT_GOVERNANCE_ADAPTER=workbuddy" not in entries[0].get("command", ""):
             raise CiError("WorkBuddy 接线缺失或未设置适配器：%s" % event)
+        if "exit 2" not in entries[0].get("command", ""):
+            raise CiError("WorkBuddy 模板缺少脚本/解释器缺失退出码 2 兜底：%s" % event)
+    probe_template_exit_guards(target, wb_path, parent)
     wb["theme"] = "keep-me"
     wb["hooks"]["Stop"] = [{"hooks": [custom]}]
     wb_hooks["PreToolUse"][0]["hooks"].append(custom)

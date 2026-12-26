@@ -5,8 +5,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null || pwd) && AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=codex python3 -X utf8 \"$root/.agov/hook/mode.py\" set --stdin-json",
-            "commandWindows": "$root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $python = Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\\Microsoft\\WindowsApps\\*' } | Select-Object -First 1; if (!$python) { throw 'agent-governance requires Python 3.9+ on PATH' }; $env:AGENT_GOVERNANCE_HOST = '1'; $env:AGENT_GOVERNANCE_ADAPTER = 'codex'; & $python.Source -X utf8 (Join-Path $root '.agov/hook/mode.py') set --stdin-json; exit $LASTEXITCODE",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null || pwd); hook=\"$root/.agov/hook/mode.py\"; if [ ! -f \"$hook\" ]; then echo \"agent-governance: missing $hook\" >&2; exit 2; fi; if ! command -v python3 >/dev/null 2>&1; then echo \"agent-governance: python3 not found on PATH\" >&2; exit 2; fi; AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=codex python3 -X utf8 \"$hook\" set --stdin-json; exit $?",
+            "commandWindows": "$root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $hook = Join-Path $root '.agov/hook/mode.py'; if (!(Test-Path -LiteralPath $hook -PathType Leaf)) { [Console]::Error.WriteLine(\"agent-governance: missing $hook\"); exit 2 }; $python = Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\\Microsoft\\WindowsApps\\*' } | Select-Object -First 1; if (!$python) { [Console]::Error.WriteLine('agent-governance: python.exe not found on PATH'); exit 2 }; $env:AGENT_GOVERNANCE_HOST = '1'; $env:AGENT_GOVERNANCE_ADAPTER = 'codex'; & $python.Source -X utf8 $hook set --stdin-json; exit $LASTEXITCODE",
             "timeout": 30
           }
         ]
@@ -18,8 +18,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null || pwd) && AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=codex python3 -X utf8 \"$root/.agov/hook/gate.py\"",
-            "commandWindows": "$root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $python = Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\\Microsoft\\WindowsApps\\*' } | Select-Object -First 1; if (!$python) { throw 'agent-governance requires Python 3.9+ on PATH' }; $env:AGENT_GOVERNANCE_HOST = '1'; $env:AGENT_GOVERNANCE_ADAPTER = 'codex'; & $python.Source -X utf8 (Join-Path $root '.agov/hook/gate.py'); exit $LASTEXITCODE",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null || pwd); hook=\"$root/.agov/hook/gate.py\"; if [ ! -f \"$hook\" ]; then echo \"agent-governance: missing $hook\" >&2; exit 2; fi; if ! command -v python3 >/dev/null 2>&1; then echo \"agent-governance: python3 not found on PATH\" >&2; exit 2; fi; AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=codex python3 -X utf8 \"$hook\"; exit $?",
+            "commandWindows": "$root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $hook = Join-Path $root '.agov/hook/gate.py'; if (!(Test-Path -LiteralPath $hook -PathType Leaf)) { [Console]::Error.WriteLine(\"agent-governance: missing $hook\"); exit 2 }; $python = Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\\Microsoft\\WindowsApps\\*' } | Select-Object -First 1; if (!$python) { [Console]::Error.WriteLine('agent-governance: python.exe not found on PATH'); exit 2 }; $env:AGENT_GOVERNANCE_HOST = '1'; $env:AGENT_GOVERNANCE_ADAPTER = 'codex'; & $python.Source -X utf8 $hook; exit $LASTEXITCODE",
             "timeout": 30
           }
         ]
@@ -30,8 +30,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null || pwd) && AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=codex python3 -X utf8 \"$root/.agov/hook/host_runtime.py\" PermissionRequest",
-            "commandWindows": "$root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $python = Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\\Microsoft\\WindowsApps\\*' } | Select-Object -First 1; if (!$python) { throw 'agent-governance requires Python 3.9+ on PATH' }; $env:AGENT_GOVERNANCE_HOST = '1'; $env:AGENT_GOVERNANCE_ADAPTER = 'codex'; & $python.Source -X utf8 (Join-Path $root '.agov/hook/host_runtime.py') PermissionRequest; exit $LASTEXITCODE",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null || pwd); hook=\"$root/.agov/hook/host_runtime.py\"; if [ ! -f \"$hook\" ]; then echo \"agent-governance: missing $hook\" >&2; exit 2; fi; if ! command -v python3 >/dev/null 2>&1; then echo \"agent-governance: python3 not found on PATH\" >&2; exit 2; fi; AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=codex python3 -X utf8 \"$hook\" PermissionRequest; exit $?",
+            "commandWindows": "$root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $hook = Join-Path $root '.agov/hook/host_runtime.py'; if (!(Test-Path -LiteralPath $hook -PathType Leaf)) { [Console]::Error.WriteLine(\"agent-governance: missing $hook\"); exit 2 }; $python = Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\\Microsoft\\WindowsApps\\*' } | Select-Object -First 1; if (!$python) { [Console]::Error.WriteLine('agent-governance: python.exe not found on PATH'); exit 2 }; $env:AGENT_GOVERNANCE_HOST = '1'; $env:AGENT_GOVERNANCE_ADAPTER = 'codex'; & $python.Source -X utf8 $hook PermissionRequest; exit $LASTEXITCODE",
             "timeout": 30
           }
         ]
@@ -42,8 +42,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null || pwd) && AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=codex python3 -X utf8 \"$root/.agov/hook/host_runtime.py\" PostToolUse",
-            "commandWindows": "$root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $python = Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\\Microsoft\\WindowsApps\\*' } | Select-Object -First 1; if (!$python) { throw 'agent-governance requires Python 3.9+ on PATH' }; $env:AGENT_GOVERNANCE_HOST = '1'; $env:AGENT_GOVERNANCE_ADAPTER = 'codex'; & $python.Source -X utf8 (Join-Path $root '.agov/hook/host_runtime.py') PostToolUse; exit $LASTEXITCODE",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null || pwd); hook=\"$root/.agov/hook/host_runtime.py\"; if [ ! -f \"$hook\" ]; then echo \"agent-governance: missing $hook\" >&2; exit 2; fi; if ! command -v python3 >/dev/null 2>&1; then echo \"agent-governance: python3 not found on PATH\" >&2; exit 2; fi; AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=codex python3 -X utf8 \"$hook\" PostToolUse; exit $?",
+            "commandWindows": "$root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $hook = Join-Path $root '.agov/hook/host_runtime.py'; if (!(Test-Path -LiteralPath $hook -PathType Leaf)) { [Console]::Error.WriteLine(\"agent-governance: missing $hook\"); exit 2 }; $python = Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\\Microsoft\\WindowsApps\\*' } | Select-Object -First 1; if (!$python) { [Console]::Error.WriteLine('agent-governance: python.exe not found on PATH'); exit 2 }; $env:AGENT_GOVERNANCE_HOST = '1'; $env:AGENT_GOVERNANCE_ADAPTER = 'codex'; & $python.Source -X utf8 $hook PostToolUse; exit $LASTEXITCODE",
             "timeout": 30
           }
         ]
@@ -54,8 +54,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null || pwd) && AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=codex python3 -X utf8 \"$root/.agov/hook/host_runtime.py\" SubagentStart",
-            "commandWindows": "$root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $python = Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\\Microsoft\\WindowsApps\\*' } | Select-Object -First 1; if (!$python) { throw 'agent-governance requires Python 3.9+ on PATH' }; $env:AGENT_GOVERNANCE_HOST = '1'; $env:AGENT_GOVERNANCE_ADAPTER = 'codex'; & $python.Source -X utf8 (Join-Path $root '.agov/hook/host_runtime.py') SubagentStart; exit $LASTEXITCODE",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null || pwd); hook=\"$root/.agov/hook/host_runtime.py\"; if [ ! -f \"$hook\" ]; then echo \"agent-governance: missing $hook\" >&2; exit 2; fi; if ! command -v python3 >/dev/null 2>&1; then echo \"agent-governance: python3 not found on PATH\" >&2; exit 2; fi; AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=codex python3 -X utf8 \"$hook\" SubagentStart; exit $?",
+            "commandWindows": "$root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $hook = Join-Path $root '.agov/hook/host_runtime.py'; if (!(Test-Path -LiteralPath $hook -PathType Leaf)) { [Console]::Error.WriteLine(\"agent-governance: missing $hook\"); exit 2 }; $python = Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\\Microsoft\\WindowsApps\\*' } | Select-Object -First 1; if (!$python) { [Console]::Error.WriteLine('agent-governance: python.exe not found on PATH'); exit 2 }; $env:AGENT_GOVERNANCE_HOST = '1'; $env:AGENT_GOVERNANCE_ADAPTER = 'codex'; & $python.Source -X utf8 $hook SubagentStart; exit $LASTEXITCODE",
             "timeout": 30
           }
         ]
@@ -66,8 +66,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null || pwd) && AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=codex python3 -X utf8 \"$root/.agov/hook/host_runtime.py\" SessionStart",
-            "commandWindows": "$root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $python = Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\\Microsoft\\WindowsApps\\*' } | Select-Object -First 1; if (!$python) { throw 'agent-governance requires Python 3.9+ on PATH' }; $env:AGENT_GOVERNANCE_HOST = '1'; $env:AGENT_GOVERNANCE_ADAPTER = 'codex'; & $python.Source -X utf8 (Join-Path $root '.agov/hook/host_runtime.py') SessionStart; exit $LASTEXITCODE",
+            "command": "root=$(git rev-parse --show-toplevel 2>/dev/null || pwd); hook=\"$root/.agov/hook/host_runtime.py\"; if [ ! -f \"$hook\" ]; then echo \"agent-governance: missing $hook\" >&2; exit 2; fi; if ! command -v python3 >/dev/null 2>&1; then echo \"agent-governance: python3 not found on PATH\" >&2; exit 2; fi; AGENT_GOVERNANCE_HOST=1 AGENT_GOVERNANCE_ADAPTER=codex python3 -X utf8 \"$hook\" SessionStart; exit $?",
+            "commandWindows": "$root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $hook = Join-Path $root '.agov/hook/host_runtime.py'; if (!(Test-Path -LiteralPath $hook -PathType Leaf)) { [Console]::Error.WriteLine(\"agent-governance: missing $hook\"); exit 2 }; $python = Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | Where-Object { $_.Source -notlike '*\\Microsoft\\WindowsApps\\*' } | Select-Object -First 1; if (!$python) { [Console]::Error.WriteLine('agent-governance: python.exe not found on PATH'); exit 2 }; $env:AGENT_GOVERNANCE_HOST = '1'; $env:AGENT_GOVERNANCE_ADAPTER = 'codex'; & $python.Source -X utf8 $hook SessionStart; exit $LASTEXITCODE",
             "timeout": 30
           }
         ],

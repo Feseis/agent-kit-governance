@@ -72,4 +72,4 @@ py -3 "<包>\scripts\verify.py" --target <目标仓库>
 py -3 "<包>\scripts\check_all.py" --target <目标仓库>
 ```
 
-安装后也可在目标仓库跑 `py -3 .agov/hook/selftest.py` 与 `py -3 .agov/docs/selftest_docs.py`。
+安装后也可在目标仓库跑 `py -3 .agov/hook/selftest.py` 与 `py -3 .agov/docs/selftest_docs.py`；校验脚本（`verify.py`、`check_knowledge.py`、`check_all.py` 及依赖）会随 install 复制到目标仓库 `.agov/scripts/`，安装包目录缺失时也能运行统一校验。

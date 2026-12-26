@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """校验 .agov/knowledge 各库的索引引用与条目元数据。零依赖。
 
-用法：
-  python scripts/check_knowledge.py --target <repo> [--stale-days 180] [--strict]
+用法（安装后脚本位于目标仓库 .agov/scripts/）：
+  python .agov/scripts/check_knowledge.py --target <repo> [--stale-days 180] [--strict]
+  python scripts/check_knowledge.py --target <repo>       # 安装包目录/源仓库内同样可用
 退出码：0 全过（可带告警；--strict 时告警与未声明跳过也算失败）/ 1 有校验失败或未覆盖
 
 索引契约（可选，写在 00-索引.md 头部、第一个 `## ` 之前）：
@@ -30,6 +31,8 @@
       scope/exclude 未匹配仓库内任何文件（疑似旧路径）、
       正式库未在清单声明、AGENTS.md 引用不存在的库。
 解析不到目标的引用跳过并提示，不判失败，避免误报。
+安全上限：索引条目范围 `a–b` 跨度默认 ≤1000（MAX_RANGE_SPAN），可由状态目录
+config.json 的 limits.knowledge_max_range_span 覆盖；超限报错带实际跨度与上限。
 硬契约单一真源：知识库条目只引用 .agov/docs 的 D/T 编号，不复制项目数值或协议字段。
 """
 from __future__ import annotations
@@ -43,10 +46,16 @@ import sys
 from datetime import date
 from pathlib import Path
 
-_root = Path(__file__).resolve().parents[1]
-_routes_dir = _root / "assets" / ".agov" / "docs"
-if not _routes_dir.is_dir():
-    _routes_dir = _root.parent / ".agov" / "docs"
+_here = Path(__file__).resolve().parent
+# 源仓库/打包产物：脚本位于 <根>/scripts；随安装复制到目标仓库：<repo>/.agov/scripts
+_root = _here.parent.parent if _here.parent.name == ".agov" else _here.parent
+_routes_dir = _root / ".agov" / "docs"
+for _cand in (_root / "assets" / ".agov" / "docs",      # 打包产物
+              _root / ".agov" / "docs",                # 已安装仓库 .agov/scripts/
+              _root.parent / ".agov" / "docs"):        # 源仓库 skill/scripts/
+    if _cand.is_dir():
+        _routes_dir = _cand
+        break
 sys.path.insert(0, str(_routes_dir))
 from retrieval import route_matches, route_path_error, route_pattern_matcher
 
@@ -65,6 +74,66 @@ EXEMPT_RE = re.compile(r"^\s*[-*]\s*检查豁免\s*[:：]\s*(.+?)\s*$")
 BASIS_RE = re.compile(r"^\s*[-*]?\s*验证依据\s*[:：]\s*(.+)$")
 VDATE_RE = re.compile(r"^\s*[-*]?\s*验证日期\s*[:：]\s*(.+)$")
 MAX_RANGE_SPAN = 1000
+RANGE_SPAN_LIMIT_KEY = "knowledge_max_range_span"
+MAX_HINT_CHARS = 60
+STALE_DAYS_DEFAULT = 180
+
+
+def _positive_int(value):
+    """config limits 覆盖值归一为正整数；非数字/布尔/非正数/非整数小数返回 None。"""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, float):
+        if value != value or value in (float("inf"), float("-inf")) or not value.is_integer():
+            return None
+        value = int(value)
+    return value if isinstance(value, int) and value > 0 else None
+
+
+def _state_dir(target: Path) -> Path:
+    """与 .agov/hook/_common.state_location 同规则的状态目录（只读，不创建）。"""
+    env = os.environ.get("AGENT_GOVERNANCE_STATE")
+    if env:
+        path = Path(env)
+        return (path if path.is_absolute() else target / path).resolve()
+    dot = target / ".git"
+    if dot.is_dir():
+        return (dot / "agent-governance").resolve()
+    if dot.is_file():
+        try:
+            line = dot.read_text(encoding="utf-8", errors="replace").strip()
+        except OSError:
+            line = ""
+        if line.lower().startswith("gitdir:"):
+            path = Path(line.split(":", 1)[1].strip())
+            return ((path if path.is_absolute() else target / path) / "agent-governance").resolve()
+    return (target / ".agov" / "state").resolve()
+
+
+def max_range_span(target: Path) -> int:
+    """生效上限：默认 MAX_RANGE_SPAN；状态目录 config.json 的 limits.knowledge_max_range_span 可覆盖。"""
+    runtime = target / ".agov" / "hook" / "_common.py"
+    if runtime.is_file():
+        try:
+            spec = importlib.util.spec_from_file_location("_ak_knowledge_limit_probe", str(runtime))
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            if hasattr(module, "limit"):
+                value = _positive_int(module.limit(RANGE_SPAN_LIMIT_KEY))
+                if value is not None:
+                    return value
+        except Exception:
+            pass
+    try:
+        config = json.loads((_state_dir(target) / "config.json").read_text(encoding="utf-8"))
+    except Exception:
+        config = None
+    overrides = config.get("limits") if isinstance(config, dict) else None
+    if isinstance(overrides, dict):
+        value = _positive_int(overrides.get(RANGE_SPAN_LIMIT_KEY))
+        if value is not None:
+            return value
+    return MAX_RANGE_SPAN
 
 
 def read(path: Path) -> str:
@@ -292,15 +361,18 @@ def check_triggers(target: Path) -> tuple:
                 if not isinstance(key, str) or not key.strip():
                     issues.append("triggers.json aliases 的键必须是非空字符串")
                     continue
-                if "\n" in key or "\r" in key or len(key.strip()) > 60:
-                    issues.append("triggers.json aliases 键非法（单行且 ≤60 字）：%r" % key)
+                if "\n" in key or "\r" in key or len(key.strip()) > MAX_HINT_CHARS:
+                    issues.append("triggers.json aliases 键非法（单行且 ≤%d 字，当前 %d 字）：%r"
+                                  % (MAX_HINT_CHARS, len(key.strip()), key))
                 if not isinstance(values, list) or not values:
                     issues.append("triggers.json aliases[%r] 必须是非空数组" % key)
                     continue
                 for value in values:
                     if (not isinstance(value, str) or not value.strip()
-                            or "\n" in value or "\r" in value or len(value.strip()) > 60):
-                        issues.append("triggers.json aliases[%r] 含非法别名：%r" % (key, value))
+                            or "\n" in value or "\r" in value
+                            or len(value.strip()) > MAX_HINT_CHARS):
+                        issues.append("triggers.json aliases[%r] 含非法别名（非空单行且 ≤%d 字）：%r"
+                                      % (key, MAX_HINT_CHARS, value))
 
     formal = {d.name for d in kdir.iterdir()
               if d.is_dir() and not d.name.startswith("_")}
@@ -397,8 +469,9 @@ def check_triggers(target: Path) -> tuple:
                 issues.append("%s hint 必须是非空字符串" % tag)
             elif "\n" in hint or "\r" in hint:
                 issues.append("%s hint 必须单行" % tag)
-            elif len(hint.strip()) > 60:
-                issues.append("%s hint 超过 60 字（当前 %d 字）" % (tag, len(hint.strip())))
+            elif len(hint.strip()) > MAX_HINT_CHARS:
+                issues.append("%s hint 超过上限 %d 字（当前 %d 字）"
+                              % (tag, MAX_HINT_CHARS, len(hint.strip())))
 
     issues.extend(check_route_examples(target, data, seen))
     missing = sorted(formal - seen)
@@ -442,13 +515,15 @@ def check_triggers(target: Path) -> tuple:
     return issues, warns, notes, len(seen)
 
 
-def check_lib(target: Path, lib_dir: Path, stale_days: int = 180) -> tuple:
+def check_lib(target: Path, lib_dir: Path,
+              stale_days: int = STALE_DAYS_DEFAULT) -> tuple:
     """返回 (issues, warns, notes, checked_count, coverage)。
 
     coverage = {"skipped": bool, "exempt": bool}：是否跳过条目级反向检查及是否显式声明豁免。
     """
     issues, warns, notes = [], [], []
     empty_cov = {"skipped": False, "exempt": False}
+    range_span_limit = max_range_span(target)
     idx = lib_dir / "00-索引.md"
     if not idx.is_file():
         issues.append("缺少 00-索引.md")
@@ -516,8 +591,10 @@ def check_lib(target: Path, lib_dir: Path, stale_days: int = 180) -> tuple:
         if a > b:
             issues.append("第 %d 行索引条目范围逆序：%s" % (lineno, tok))
             return
-        if b - a > MAX_RANGE_SPAN:
-            issues.append("第 %d 行索引条目范围跨度过大：%s" % (lineno, tok))
+        span = b - a
+        if span > range_span_limit:
+            issues.append("第 %d 行索引条目范围跨度过大：%s（跨度 %d，上限 %d）"
+                          % (lineno, tok, span, range_span_limit))
             return
         has_entry_mapping = True
         for n in range(a, b + 1):
@@ -633,8 +710,8 @@ def main() -> int:
     p = argparse.ArgumentParser(description="check .agov/knowledge index references",
                                 allow_abbrev=False)
     p.add_argument("--target", required=True, help="目标仓库根目录")
-    p.add_argument("--stale-days", type=int, default=180,
-                   help="验证日期超期告警阈值（天，默认 180）")
+    p.add_argument("--stale-days", type=int, default=STALE_DAYS_DEFAULT,
+                   help="验证日期超期告警阈值（天，默认 %d）" % STALE_DAYS_DEFAULT)
     p.add_argument("--strict", action="store_true",
                    help="把告警与未声明豁免的条目级反向跳过也视为失败（退出码 1）")
     args = p.parse_args()

@@ -1,0 +1,2365 @@
+diff --git a/.agov/hook/README.md b/.agov/hook/README.md
+index ba913d3..620841e 100644
+--- a/.agov/hook/README.md
++++ b/.agov/hook/README.md
+@@ -16,23 +16,23 @@
+ 
+ | 文件 | 职责 | 触发时机 |
+ |---|---|---|
+-| `_common.py` | 事件解析（`script` 仅 shell 类工具读取）、受保护路径判定、状态读写、审计（脱敏 + `cmd_len` + `rules` 规则层指纹） | 被其他脚本 import |
++| `_common.py` | 事件解析（`script` 仅 shell 类工具读取）、受保护路径判定、状态读写、限制单一真源 `LIMITS`、审计（脱敏 + `cmd_len`/`reason_len` + `rules` 规则层指纹 + 按天/规则指纹滚动摘要 + 归档保留窗口对齐 `feedback_retention_days`）、hook 开始/完成/耗时记录（`hook_*` 字段，暴露 30s 超时；缺失兼容）、宿主事件元数据（Trae 等按 `session_id`+`tool_use_id` 关联 `call`，记录 `agent_id`/`agent_type`/`hook_event` 等字段，字段缺失不误报） | 被其他脚本 import |
+ | `shell_lex.py` | 引号/转义感知的词法层：分段、`Word` 模板与动态标记（活跃变量/命令替换/通配）、重定向目标；引号内字面量、bare 通配与活跃语法单一真源 | 被 cmd_policy/script_effects/fs_guard import |
+ | `mode.py` | 末词判定（去尾空白后末词独立 `do` 或 `/do` → build，其余 plan；`todo`/`undo`/`do。` 不算标记；不做否定/问句/引号/围栏/长文本判断）、写会话槽、首轮 brief 摘要与按需的 `triggers.json` 触发摘要注入（`UserPromptSubmit`：首轮/改动类/检索类/build 注入，纯问答后续轮省略）；全文扫描改动词与路径/文件类型；WorkBuddy 适配：`UserPromptSubmit` 用 `workbuddy:<sid>` 会话槽（无 `turn_id`，不绑轮次），`is_internal_continuation=true` 的内部续跑消息不改写槽、不输出上下文；`classify`/`explain` 只读诊断；触发摘要委托 `trigger_digest.py`；`hint` 为可注入短约束，`note` 仅人读不注入；上下文按消息分层：plan 纯问答只留最小约束（问答确认≠授权+验证档），改动类加结构判定契约，检索类加外搜提醒，build 恒全量；判定头说明宿主默认模式不参与判定并引导用户用「… do」回复；交付可见性提醒（声称界面/编辑器可见须核对入口可达与目标可见） | 用户消息到达时 |
+ | `trigger_digest.py` | 触发摘要单一预算渲染器（mode/doctor/check_knowledge 共用）：固定骨架（全部库 id + 精简尾注）后按优先级分配预算，hint 均衡水位分配（完整/截断 `…`/极少预算时显式省略并记录），再填 scope/actions/entry；返回 `text` 与 hint 覆盖元数据 | 被 mode/doctor/check_knowledge import |
+-| `pending.py` | 会话挂起账本（状态目录 `pending.jsonl`）：`proposed`（plan 阶段待转正暂存，build 用 `ai_doc.py promote-pending` 转 T-xxx；旧 `todo` 兼容映射）/延后取舍/占位/限制/上游框架缺陷/被阻塞验证；plan 可用 `add`/`list`，`resolve`（须非空 `--ref`）/`drop` 仅 build，build 不新增 `proposed`/`todo`（`R-PENDING-PROPOSED`）；锁诊断区分打开失败（权限/占用，不可重试）与锁竞争超时（可重试）并保留 errno/winerror；摘要预算内优先全文，放不下改全部 `P-xxx[kind]` 短标签不丢编号 | 发现遗留/阻塞项或收尾时 |
++| `pending.py` | 会话挂起账本（状态目录 `pending.jsonl`）：`proposed`（plan 阶段待转正暂存，build 用 `ai_doc.py promote-pending` 转 T-xxx；旧 `todo` 兼容映射）/延后取舍/占位/限制/上游框架缺陷/被阻塞验证；plan 可用 `add`/`list`，`resolve`（须非空 `--ref`）/`drop` 仅 build，build 不新增 `proposed`/`todo`（`R-PENDING-PROPOSED`）；记录带 `session_id`/`owner`/`batch`（`--session`/`--owner`/`--batch`，缺省读 `AGENT_GOVERNANCE_SESSION_ID`/`AGENT_GOVERNANCE_OWNER`/`AGENT_GOVERNANCE_BATCH`，旧记录缺字段按空值兼容）；同会话或旧记录可关闭，跨会话/无会话关闭默认拒绝并提示 `--takeover`；`add --text-file` 从 UTF-8 文件读正文；锁诊断区分打开失败（权限/占用，不可重试）与锁竞争超时（可重试）并保留 errno/winerror；摘要预算内优先全文，放不下改全部 `P-xxx[kind]` 短标签不丢编号，压缩 target 长度取 `pending_max_target`（可配，不固定 23 字） | 发现遗留/阻塞项或收尾时 |
+ | `cmd_policy.py` | 命令分析：委托 `shell_lex` 分段/分词/重定向，动词 → 能力（read/write/delete/state/exec/eval/unknown）与写/删目标；`python -c` 交 `py_analysis.readonly_expr` 严格白名单、`awk` 保守只读（合并所有 `-e/--source` 程序后扫描；`-i inplace` 按 write；`-f`/`-l`/未知 `-` 选项拒绝） | 被 gate / fs_guard import |
+-| `py_analysis.py` | Python 内联脚本静态分析：`readonly_expr`（AST 严格只读白名单：json/re/math/datetime/pathlib/collections/itertools/string 只读属性与只读方法，open 仅只读模式；拒绝 os/sqlite3/json.dump/写方法/dunder/getattr/动态调用）与 `analyze_script`（提取写/执行目标，解析 `Path.cwd()`/`Path(".")`/`os.getcwd()` 等动态根；unknown 只返回写/执行 sink 及其传递赋值里的 `risk_literals`，供 gate 按实际写目标判定，不再扫全文） | 被 cmd_policy / gate import |
++| `py_analysis.py` | Python 内联脚本静态分析：`readonly_expr`（AST 严格只读白名单：json/re/math/datetime/pathlib/collections/itertools/string 只读属性与只读方法，open 仅只读模式；拒绝 os/sqlite3/json.dump/写方法/dunder/getattr/动态调用）与 `analyze_script`（提取写/执行目标，解析 `Path.cwd()`/`Path(".")`/`os.getcwd()` 等动态根；unknown 只返回写/执行 sink 及其传递赋值里的 `risk_literals`，供 gate 按实际写目标判定，不再扫全文）；代码上限引用 `LIMITS.max_code`、SQL 上限引用 `LIMITS.sql_max`（均可用 `config.json` limits 覆盖），超限报错带实际值与上限 | 被 cmd_policy / gate import |
+ | `gate.py` | 总闸：mode + 工具 + 命令能力；build 下 Python 内联脚本先按 AST 实际写目标判受保护路径（仅字符串/注释含受保护字样不算写入，unknown 回退行内扫描） | 每次工具调用前 |
+ | `fs_guard.py` | 删除红线：只允许显式点名具体文件（可一次多个，禁目录/通配/递归/受保护） | 被 gate 调用 |
+ | `net_guard.py` | 下载与依赖拉取红线 | 被 gate 调用 |
+ | `script_effects.py` | 治理脚本效果单一真源（子命令/写面/选项解析/脚本身份） | 被 cmd_policy 调用 |
+ | `proc_guard.py` | 长时进程登记与残留检查（running/exited/stale 状态机） | 被 gate 调用 / 收尾时手动 |
+ | `selftest.py` | 107 组边界用例回归（含 Codex / pi 宿主适配组） | 安装前、改动后 |
+-| `doctor.py` | 安装自检：hook 是否真被调用、规则指纹、实际触发摘要（档位/长度/hint 完整/截断/省略/文本）、挂起项（含陈旧）、宿主覆盖提醒（Trae DeleteFile / Codex apply_patch / WorkBuddy 用户级 `settings.json` / pi `.pi/extensions` 的兜底提示）、审计 `--stats`/`--denies`/`--since`/`--rules`/`--feedback`/`--group`/`--json`（只读，不写状态；读 `audit.1.jsonl`+`audit.jsonl` 两代） | 装完、怀疑没生效、复盘反馈时 |
+-| `feedback.py` | 自反馈事件流只读聚合 `summary`（按宿主/会话工具调用次数/四类诊断）、`report`（M-001 反馈数据底稿 Markdown）、`status` 与 `export --out` 导出（默认不含命令摘要） | 复盘反馈、收尾统计 |
+-| `host_runtime.py` | Codex 宿主观察事件适配与诊断归并（PermissionRequest/PostToolUse/SubagentStart/SessionStart，只读摘要注入） | Codex 宿主调用时 |
+-| `sqlite_ro.py` | 受控只读 sqlite 查询（URI `mode=ro` + `query_only` + authorizer 仅允许读；单条 SQL、拒绝点命令与写函数、行数上限）；plan/build 只读放行 | 需要只读取数时（替代直接 `sqlite3`） |
++| `doctor.py` | 安装自检：hook 是否真被调用、规则指纹、实际触发摘要（档位/长度/hint 完整/截断/省略/文本）、挂起项（含陈旧）、宿主覆盖提醒（Trae DeleteFile / Codex apply_patch / WorkBuddy 用户级 `settings.json` / pi `.pi/extensions` 的兜底提示，并标出 Trae 模板缺 `SubagentStart`/`PostToolUse`）、宿主事件覆盖矩阵、项目信任与扩展加载状态（只读证据；无法探测写未知，不编造）、状态目录说明（默认 `.git/agent-governance`，纠正 `.agov/state` 误判）、审计 `--stats`/`--denies`/`--since`/`--rules`/`--feedback`/`--group`/`--json`（只读，不写状态；读全部轮转归档 `audit-*.jsonl`+`audit.1.jsonl`+`audit.jsonl` 与滚动摘要） | 装完、怀疑没生效、复盘反馈时 |
++| `feedback.py` | 自反馈事件流只读聚合 `summary`（按宿主/会话工具调用次数/四类诊断/按天与规则指纹摘要/prompt triggers 注入与长度/hook 耗时与超时/过期按天与规则指纹）、`report`（合并 audit+feedback 底稿 Markdown，缺失源明确标注）、`denies --group`（从反馈事件聚合规则/规则指纹/工具/原因/命令全文与命令形态，并注明字段缺口）、`status` 与 `export --out` 导出（默认不含命令摘要） | 复盘反馈、收尾统计 |
++| `host_runtime.py` | 宿主观察事件适配与诊断归并（Codex：PermissionRequest/PostToolUse/SubagentStart/SessionStart，只读摘要注入；记录 `approval_len` 全量长度与 hook 耗时） | Codex 宿主调用时 |
++| `sqlite_ro.py` | 受控只读 sqlite 查询（URI `mode=ro` + `query_only` + authorizer 仅允许读；单条 SQL、拒绝点命令与写函数、行数上限；上限引用 `LIMITS.sql_max`/`sql_limit_max`/`sql_default_limit` 可配置，拒绝/超限打印实际值与上限）；plan/build 只读放行 | 需要只读取数时（替代直接 `sqlite3`） |
+ 
+ ## 消息、补丁和并发
+ 
+@@ -42,6 +42,8 @@
+ 
+ pending.jsonl 写者在同一把系统文件锁内读取、校验、取号或关闭，再追加并同步。锁文件打开失败（权限/只读/杀软占用）报“无法打开”并保留 errno/winerror、提示重试通常无效；加锁竞争超时报“被其他进程占用”并提示可稍后重试；重号、坏行报错先人工核对原始记录。锁文件可以保留，进程退出自动释放。不要让新旧版本同时写同一账本。
+ 
++pending 归属与关闭保护：`add` 在记录中写入 `session_id`/`owner`/`batch`（`--session`/`--owner`/`--batch` 显式指定，缺省分别取环境变量 `AGENT_GOVERNANCE_SESSION_ID`/`AGENT_GOVERNANCE_OWNER`/`AGENT_GOVERNANCE_BATCH`；`owner` 缺省回填 `session_id`）；旧记录缺这些字段按空值读取，不影响 `list`/摘要/关闭。`resolve`/`drop` 在关闭事件记录操作者 `session_id` 与 `takeover`：目标记录带 `session_id` 时必须由同会话关闭；跨会话或调用方无会话默认拒绝并提示 `--takeover`，加 `--takeover` 才确认接管关闭。旧记录（无 `session_id`）保持兼容，任意会话或无会话均可关闭。`add --text-file <文件>` 读取 UTF-8 正文（与 `--text` 同样清理并受 `pending_max_text` 限制）；摘要压缩展示的 target 上限取 `limits.pending_max_target`（可配），不再固定截到 23 字。
++
+ ## 判定顺序
+ 
+ 1. 事件里没有工具名 → 拒绝（`R-GATE-NOEVENT`）。
+@@ -74,7 +76,7 @@ pending.jsonl 写者在同一把系统文件锁内读取、校验、取号或关
+ 治理脚本按“子命令 + 参数实例”声明效果（选项重复取最后值、`allow_abbrev=False`）：
+ - `ai_doc.py`：`--read-only` + 只读子命令（含 `brief`/`check`）为 `read`；`remap-anchor --dry-run` 为 `read`；`new/edit/set/link/import-md/load/backup/dump/export/promote-pending/sync/remap-anchor` 与普通 `search/get/list/graph/brief/check` 按声明的写面判定（`new/edit/set/link/import-md/promote-pending/remap-anchor` 声明 `.agov/docs/docs.db`、`docs.dump.sql` 及自动刷新的 `.agov/docs/export`、`.agov/view`；`sync` 声明 `docs.dump.sql`、`export`、`.agov/view`；`new` 支持 `--section 名称=正文`（可重复）、`--section-file 名称=路径` 与 `--status` 一次写完整条目；`edit --from-file -` 从 stdin 读正文；`dump --out`、`export --out` 取参数实例落点；`--from-file/--in/--dir` 是读输入）；`check --verify` 会执行条目命令，归 `state`；`-h/--help` 放行；
+ - `mode.py`：仅 `get`/`classify`/`explain`/`--help` 放行，`set/reset` 为 `state`；
+-- `pending.py`：`add`/`list` 为 `read`（仅追加独立挂起账本，plan 可用；build 的 `add --kind proposed|todo` 由 gate 归 `R-PENDING-PROPOSED` 拒绝；`script_effects.PLAN_WRITE_EXCEPTIONS` 是 plan 例外单一真源，`mode.py` 注入文案由它派生）；`resolve`/`drop` 为 `write` 且声明目标为空（仅 build 放行）；其他子命令 `exec`；`-h/--help` 放行；
++- `pending.py`：`add`/`list` 为 `read`（仅追加独立挂起账本，plan 可用；build 的 `add --kind proposed|todo` 由 gate 归 `R-PENDING-PROPOSED` 拒绝；`script_effects.PLAN_WRITE_EXCEPTIONS` 是 plan 例外单一真源，`mode.py` 注入文案由它派生）；`resolve`/`drop` 为 `write` 且声明目标为空（仅 build 放行；跨会话关闭默认拒绝，需显式 `--takeover`，由 `pending.py` 自身判定）；其他子命令 `exec`；`-h/--help` 放行；
+ - `proc_guard.py`：仅 `check --read-only`（可带 `--ignore-stale`）放行，`check`/`record`/`clear` 为 `state`；
+ - `doctor.py`、`sqlite_ro.py`、`selftest.py`、`.agov/docs/selftest_docs.py`、`scripts/verify.py`、`scripts/check_knowledge.py`：诊断/受控只读脚本，`read` 且无写盘副作用；`-h/--help` 放行；直接 `sqlite3` 不在只读表（CLI 点命令、`-cmd`、`writefile()`、多语句无法静态约束），plan 下拒绝并提示改用 `sqlite_ro.py`；
+ - `scripts/check_all.py`：`--help` 为 `read`；普通执行为 `exec`（会跑编译并写 docs 库，plan 拒绝）；`--verify` 会执行条目 verify，归 `state`（仅人工终端/CI）；
+@@ -84,7 +86,7 @@ pending.jsonl 写者在同一把系统文件锁内读取、校验、取号或关
+ - POSIX shell / cmd 包装器（Codex 常见 `bash -lc "…"`、`sh -c …`、`cmd /c …`）：同样解包后交回 `analyze()`，仅内层全只读才判 `read`；脚本文件、`-s`、裸解释器、`cmd /k` 与嵌套包装器维持 `exec`。不解包会让 plan 下所有只读命令被拒，闸门等于失效。
+ - 补丁式写工具（Codex `apply_patch`）：从补丁文本的 `*** Add|Update|Delete File:` 与 `*** Move to:` 取真实写/删目标，按目标判定受保护路径与删除红线；只对名字含 `patch` 的工具生效，`Write/Edit` 正文里出现补丁文本不算目标。
+ 
+-`audit.jsonl` 的 `cmd` 摘要写入前会脱敏（`token/password/secret/api-key`、URL 查询参数、`Authorization`/`Bearer` 值 → `***`），再截断 200 字符；feedback 的 `policy` 事件另存 `reason`、`hint`、`tool_kind`、`cmd_full` 与 `cmd_len`（`cmd_digest` 兼容保留）。每条记录带 `rules` 规则层指纹（`.agov/hook/*.py` 内容哈希前 12 位），与 `doctor` 输出的「规则指纹」比对可区分升级前旧记录与当前规则层缺陷；复盘用 `doctor.py --stats [--since TS] [--rules 指纹]`（含按规则/规则指纹/日期/指纹×规则分布，读 `audit.1.jsonl`+`audit.jsonl` 两代）与 `doctor.py --denies [--since TS] [--rules 指纹] [--last N] [--group]`（`--group` 按规则/指纹/命令形态聚合并标出只读命令误拒候选，`--json` 输出结构化结果）；默认输出列出挂起项数量、陈旧项（>7 天）与前 5 条。
++`audit.jsonl` 的 `cmd` 摘要写入前会脱敏（`token/password/secret/api-key`、URL 查询参数、`Authorization`/`Bearer` 值 → `***`），再截断 200 字符，并写全量长度字段（`cmd_len`/`reason_len` 等）；feedback 的 `policy` 事件另存 `reason`/`reason_len`、`hint`/`hint_len`、`tool_kind`、`cmd_full`/`cmd_full_len`、`cmd_digest`/`cmd_digest_len` 与 `cmd_len`（脱敏截断字段均配全量长度字段，不静默截断）。每条记录带 `rules` 规则层指纹（`.agov/hook/*.py` 内容哈希前 12 位），与 `doctor` 输出的「规则指纹」比对可区分升级前旧记录与当前规则层缺陷。审计超过 `audit_max_bytes` 轮转：active 记录先并入 `audit-rollup.json`（按天/规则指纹滚动摘要），旧 `audit.1.jsonl` 归档为 `audit-<时间>.jsonl`，active 改名 `audit.1.jsonl`；归档保留天数与反馈事件保留窗口一致（`feedback_retention_days`，默认 30 天），复盘读取全部轮转代与滚动摘要，避免反馈还在保留窗口而对应审计已被覆盖（`expired` 误报）。复盘用 `doctor.py --stats [--since TS] [--rules 指纹]`（含按规则/规则指纹/日期/指纹×规则分布与滚动摘要，读归档+`audit.1.jsonl`+`audit.jsonl` 全部代）与 `doctor.py --denies [--since TS] [--rules 指纹] [--last N] [--group]`（`--group` 按规则/指纹/命令形态聚合，只读误拒候选覆盖全部审计窗口，补动词/控制流/只读 heredoc 识别，保守不误伤；`--json` 输出结构化结果）；默认输出列出挂起项数量、陈旧项（>7 天）与前 5 条。`feedback.py denies --group` 从反馈事件聚合规则/规则指纹/工具/原因/命令全文/命令形态，并在 `field_gaps`/`missing_fields` 注明 call、reason 等字段缺口（缺 `tool_use_id` 的宿主不误报）。
+ 静态命令解析的已知边界：heredoc/here-string 正文按数据区屏蔽（不作为写目标/重定向；plan 仍 fail-closed）；Python 内联脚本（`python -c` / `python - <<EOF`）在 build 下先按 AST 实际写目标判受保护路径（解析 cwd 动态根；unknown 只查写/执行 sink 及其传递赋值里的受保护字面量；注释/无关替换数据不算写入；仅无法解析脚本时回退行内扫描 fail-closed），其他解释器执行时保留受保护路径行内扫描；PowerShell `ForEach-Object` 脚本块仅在块内命令全部只读时放行（跨管道断开的 `{... | ...}` 先合并再判定），其他 PowerShell 脚本块、变量间接拼接等无法完全静态判定，按 fail-closed 处理或受限于字符串扫描；`xargs` 仅后接只读白名单命令时放行；对抗式绕过请用 OS/容器沙箱。
+ `ai_doc.py` 在 plan 下只放行 `--read-only` 形式（如 `--read-only check`、`--read-only search`）；非 `--read-only` 的只读子命令在 build 放行。
+ `scripts/verify.py`、`scripts/check_knowledge.py` 属诊断脚本，放行；`python -c` 仅命中 `py_analysis.readonly_expr` 严格白名单（只读模块/只读方法/只读 open）才在 plan 放行；`node -e`、未知 `python -m`、任意自定义脚本、`sh -c` 不静态判定为只读（设计拒绝，需进入 build）。
+@@ -193,6 +195,11 @@ WorkBuddy 事件没有 `turn_id`，授权按会话级绑定（`workbuddy:<sid>`
+ 
+ pi 2026-12 探针清单（待实测回填）：`read`/`grep`/`find`/`ls`/`tool_search` 应放行，`write`/`edit`/`bash`/`powershell` 应在 plan 拒绝并写审计，`subagent`（含 single/parallel/chain）应放行并继承会话模式，`codemode`/`mcp__*` 应在 plan 按未知拒绝；若某工具无审计记录说明未触发 `tool_call`，靠宿主沙箱/审批兜底。子代理内部工具是否逐个触发 `tool_call` 待实测回填。
+ 
++`doctor.py` 在上述 `宿主覆盖` 提醒之外输出：
++- **事件覆盖**：逐宿主读取 `.trae/hooks.json`、`.codex/hooks.json`、WorkBuddy 用户级 `settings.json`（或旧 `.codebuddy/settings.json`）与 `.pi/extensions/agent-governance.ts`，列出已配置事件与相对期望缺失项；Trae 模板仅 `UserPromptSubmit`/`PreToolUse`，明确标缺 `SubagentStart`/`PostToolUse`（`DeleteFile` 仍不触发 `PreToolUse`）。
++- **项目信任**：只读基于模板/配置/审计/覆盖证据；宿主侧信任开关与 `/hooks` 信任状态无法从仓库静态探测时写「未知」，不编造已信任。
++- **扩展加载**：有该宿主 `host=true` 审计或反馈事件时写「已观测到宿主调用（仅证明窗口内加载过）」及最近时间/来源；只有配置文件而无调用证据时写「配置存在但未观测到宿主调用（未知：未信任/未启用/窗口内未触发）」；未配置写「未配置（未加载）」。pi 扩展文件存在不等于 project trust 已加载。
++
+ ## build 的寿命
+ 
+ `do` 之后能写多久，由事件而不是时钟决定：
+@@ -209,12 +216,17 @@ pi 2026-12 探针清单（待实测回填）：`read`/`grep`/`find`/`ls`/`tool_s
+ 
+ 默认放在 git 目录（`<repo>/.git/agent-governance/`）：不进版本库，每个 worktree 各自独立。不是 git 仓库时回落到 `.agov/state/`。可用 `AGENT_GOVERNANCE_STATE` 覆盖；若 Hook 跑在沙箱里写不进 `.git`，就把它设成 `.agov/state`。
+ 
++**“state 目录看 `.agov/state`”的误判来源**：`protected_paths` 默认仍列 `.agov/state`（保护名单不等于实际状态目录），加上非 git 仓库回落路径、旧版示例与部分沙箱说明都写到 `.agov/state`，容易把保护项/回落示例误当成默认状态目录。真实 `_common.state_location()` 优先级是：`AGENT_GOVERNANCE_STATE` 环境变量 → git 目录 `<repo>/.git/agent-governance`（worktree 按 `.git` 文件里的 `gitdir` 解析）→ 仅非 git 仓库才回落 `<repo>/.agov/state`。`doctor.py` 的 `state` 行打印实际路径与 `source`（`environment`/`git`/`repository`），并附“状态说明”行；排障时以该输出为准，不要直接翻 `.agov/state`。
++
+ | 路径 | 内容 |
+ |---|---|
+ | `modes/s-<hash>.json` | 每个会话一个槽：`{mode, msg_sha, session_id, ts, host_prompt, authorized_download}` |
+ | `modes/manual.json` | 人工终端通配槽（`session_id="*"`） |
+-| `config.json` | `{mode_ttl_min, allow_network, protected_paths, proc_nopid_stale_hours, proc_retention_days, feedback_enabled, feedback_retention_days, feedback_max_mb, feedback_capture_cmd, feedback_capture_prompt, readonly_tools}`；`mode_ttl_min: 0` = 不按时间过期；无 pid 登记超 `proc_nopid_stale_hours`（默认 2）标 stale 默认忽略，`exited/stale` 超 `proc_retention_days`（默认 30）保存时清理 |
+-| `audit.jsonl` | 每次判定的追加日志（含放行，带 mode / rule / host / session 会话指纹 / cmd 命令摘要，超过 2MB 轮转） |
++| `config.json` | `{mode_ttl_min, allow_network, protected_paths, proc_nopid_stale_hours, proc_retention_days, feedback_enabled, feedback_retention_days, feedback_max_mb, feedback_capture_cmd, feedback_capture_prompt, readonly_tools, limits}`；`mode_ttl_min: 0` = 不按时间过期；无 pid 登记超 `proc_nopid_stale_hours`（默认 2）标 stale 默认忽略，`exited/stale` 超 `proc_retention_days`（默认 30）保存时清理；`limits.<key>` 覆盖 `_common.LIMITS`（含 `cmd_digest_max`/`error_detail_max`/`agents_max_chars`/`hook_timeout_ms`/`knowledge_max_range_span` 等，非法值回退默认） |
++| `audit.jsonl` | 每次判定的追加日志（含放行，带 mode / rule / host / session 会话指纹 / cmd 命令摘要 / `cmd_len` / `reason_len` / `hook_started_at` / `hook_elapsed_ms`，超过 2MB 轮转） |
++| `audit.1.jsonl` | 最近一次轮转的上一代审计（兼容旧读取器）；更早代归档为 `audit-<时间>.jsonl` |
++| `audit-<时间>.jsonl` | 审计归档代；按 `feedback_retention_days` 保留，与反馈事件窗口对齐 |
++| `audit-rollup.json` | 按天/规则指纹滚动摘要（`by_day`/`by_day_rules`/`by_rules`），归档清理后仍保留历史计数 |
+ | `procs.json` | 登记的进程 |
+ 
+ 模式槽写入为原子替换；每次写槽后清理超过 30 天未更新的槽，并保证会话槽不超过 100 个（按 `ts` 清理最旧，保留 `manual.json` 与本次写入槽）。旧单槽 `mode.json` 不再读取，`mode.py reset` 会清除全部槽与遗留文件。
+@@ -227,12 +239,14 @@ pi 2026-12 探针清单（待实测回填）：`read`/`grep`/`find`/`ls`/`tool_s
+ 
+ ## 自反馈事件流与诊断
+ 
+-`_common.feedback_write()` 在判定热路径静默追加 `<state_dir>/feedback/events-YYYY-MM-DD.jsonl`，默认记录脱敏摘要与用户消息上下文（`feedback_capture_prompt` 可关；本地状态目录，不入库）；默认开启，`config.json` 用 `feedback_enabled`、`feedback_retention_days`（默认 30 天）、`feedback_max_mb`（默认 20MB，当天文件不删）、`feedback_capture_cmd`（默认记脱敏命令摘要）、`feedback_capture_prompt`（默认记脱敏用户消息全文）控制。事件类型：`prompt`/`mode`/`policy`/`observe`/`error`；`policy` 带 `adapter`、`session` 指纹、`auth_source`（`slot`/`manual`/`none`）、`tool_kind`、`reason`、`hint`、`cmd_digest`、`cmd_full`（≤4000 字符）与 `cmd_len`；`prompt` 带 `prompt_text`（默认开启）；`observe` 带 `session`、`rules`、`exit_code`。写失败/裁剪计数记在 `feedback/.health.json`（best-effort）。
++`_common.feedback_write()` 在判定热路径静默追加 `<state_dir>/feedback/events-YYYY-MM-DD.jsonl`，默认记录脱敏摘要与用户消息上下文（`feedback_capture_prompt` 可关；本地状态目录，不入库）；默认开启，`config.json` 用 `feedback_enabled`、`feedback_retention_days`（默认 30 天，同时作为审计归档保留窗口）、`feedback_max_mb`（默认 20MB，当天文件不删）、`feedback_capture_cmd`（默认记脱敏命令摘要）、`feedback_capture_prompt`（默认记脱敏用户消息全文）控制。事件类型：`prompt`/`mode`/`policy`/`observe`/`error`/`hook`；`policy` 带 `adapter`、`session` 指纹、`auth_source`（`slot`/`manual`/`none`）、`tool_kind`、`reason`/`reason_len`、`hint`/`hint_len`、`cmd_digest`/`cmd_digest_len`、`cmd_full`/`cmd_full_len`（≤`feedback_cmd_max`）与 `cmd_len`；`prompt` 带 `prompt_text`（默认开启），并约定记录 `triggers_injected`（是否注入触发摘要）与 `triggers_len`（注入长度）、`brief_len`（首轮摘要长度）——缺失按“未知”统计、不误报；`observe` 带 `session`、`rules`、`exit_code`、`approval_len`；`hook` 事件记录 `hook`/`hook_id`/`hook_phase`（start/finish）/`hook_started_at`/`hook_finished_at`/`hook_elapsed_ms`/`hook_timeout_ms`/`hook_over_timeout`/`hook_status`，开始与完成同名 `hook_id` 配对，进程被 30s 超时杀掉时留下未配对 start 以暴露超时（旧事件缺字段兼容忽略）。写失败/裁剪计数记在 `feedback/.health.json`（best-effort）。
++
++宿主适配元数据（`runtime`）对所有宿主记录 `session`/`session_id`、`tool_use_id`，存在时记录 `agent_id`/`agent_type`/`hook_event`/`parent_session`；`call` 仅在同宿主要求的字段齐全时生成（Codex: `session_id`+`turn_id`+`tool_use_id`/`call_id`；WorkBuddy/Trae/pi: `session_id`+`tool_use_id`/`call_id`），字段缺失保持空、不猜测、不误报。
+ 
+-- `feedback.py summary [--since ...] [--json]`（`doctor.py --feedback` 同源）：按类型、宿主（`adapter`）、消息判定、拒绝规则、工具、按会话工具调用次数（`calls_by_session`/`call_counts`：会话数/总调用/均值/最大/分布桶）聚合；诊断分未触发、工具未覆盖、记录丢失、过期未核对、宿主异常。
+-- 诊断边界：`lost` 只统计 audit 两代窗口内（`ts >= 最早 audit 时间`）仍查不到对应 `call` 的 policy 事件；窗口外或无 audit 文件/无有效 ts 计入 `expired`，不误报丢失。`untriggered` 仅当有 prompt 无 policy 且最新 prompt 之后存在 `host=true` 审计记录时为 1；纯文本轮不误报（仅降级提示）。旧事件无 `session` 不计入会话调用分布。
++- `feedback.py summary [--since ...] [--json]`（`doctor.py --feedback` 同源）：按类型、宿主（`adapter`）、消息判定、拒绝规则、工具、按会话工具调用次数（`calls_by_session`/`call_counts`：会话数/总调用/均值/最大/分布桶）、按天与按天/规则指纹（`by_day`/`by_day_rules`）、prompt 触发摘要注入/长度（`prompt_triggers`）、hook 耗时与时延超时（`hook_timing`）聚合；诊断分未触发、工具未覆盖、记录丢失、过期未核对、宿主异常。
++- 诊断边界：`lost` 只统计 audit 全部轮转代窗口内（读 `audit-*.jsonl`+`audit.1.jsonl`+`audit.jsonl`，`ts >= 最早 audit 时间`）仍查不到对应 `call` 的 policy 事件；窗口外或无 audit 文件/无有效 ts 计入 `expired`，并输出 `expired_by_day`/`expired_by_rules`/`expired_reasons`，不误报丢失；缺 `call` 的 policy（宿主未提供 `tool_use_id` 等）只记 `policy_missing_call` 缺口、不计丢失/过期。`untriggered` 仅当有 prompt 无 policy 且最新 prompt 之后存在 `host=true` 审计记录时为 1；纯文本轮不误报（仅降级提示）。旧事件无 `session` 不计入会话调用分布。
+ - `feedback.py export --out <文件> [--include-cmd] [--include-context]` 写文件（人工终端或 build）；默认不含命令摘要/上下文，`--include-context` 才带 `prompt_text`。
+-- `feedback.py denies [--since ...] [--group] [--json]`（只读）按规则/指纹/工具/原因聚合拒绝事件；`report [--since ...] [--json]`（只读）输出 M-001 反馈数据底稿；`status` 显示上下文开关、最近事件与健康计数。
++- `feedback.py denies [--since ...] [--group] [--json]`（只读）按规则/指纹/工具/原因聚合拒绝事件；`--group` 真正输出聚合组：`group.by_rule`/`by_fingerprint`/`by_tool`/`by_reason`/`by_cmd_shape`/`by_cmd_full`/`by_rules_rule`/`by_adapter`/`by_mode`/`by_day` 及 `missing_fields`（字段缺口注明，缺 `tool_use_id` 不误报）；`report [--since ...] [--json]`（只读）合并 audit 与 feedback 底稿（审计统计/按天/规则指纹/滚动摘要 + 数据源缺失标注），`status` 显示上下文开关、最近事件与健康计数。
+ - `readonly_tools` 只扩展 consult 放行面，不能降级已知 write/shell/delegate 工具；委托类（Agent 等）已默认放行并继承会话模式，`delegate_readonly_adapters` 仅保留兼容配置。
+ 
+ ## 排障
+diff --git a/.agov/hook/_common.py b/.agov/hook/_common.py
+index d59ea19..de81f78 100644
+--- a/.agov/hook/_common.py
++++ b/.agov/hook/_common.py
+@@ -45,6 +45,11 @@ LIMITS = {
+     "sql_limit_max": 1000,
+     "sql_default_limit": 100,
+     "approval_result_max": 40,
++    "cmd_digest_max": 120,
++    "error_detail_max": 200,
++    "agents_max_chars": 8000,
++    "hook_timeout_ms": 30000,
++    "knowledge_max_range_span": 1000,
+ }
+ 
+ DEFAULT_CONFIG = {
+@@ -175,12 +180,25 @@ def event_metadata(event, phase):
+     turn = event_id(event, "turn_id")
+     tool = event_id(event, "tool_use_id") or event_id(event, "call_id")
+     permission = event_id(event, "permission_mode")
++    agent_id = event_id(event, "agent_id")
++    agent_type = event_id(event, "agent_type")
++    hook_event = event_id(event, "hook_event_name") or event_id(event, "hook_event")
++    parent = event_id(event, "parent_session_id")
+     known_permissions = {"default", "acceptEdits", "plan", "dontAsk", "bypassPermissions"}
++    # 各宿主的调用标识：字段缺失时 call 保持空（不猜测、不误报）。
+     linked = ((kind == "codex" and sid and turn and tool) or
+-              (kind == "workbuddy" and sid and tool))
++              (kind in ("workbuddy", "trae", "pi") and sid and tool))
+     return {"version": 1, "adapter": kind, "phase": phase,
+             "turn": sha12(turn) if turn else None,
+             "call": sha12(json.dumps([sid, turn, tool])) if linked else None,
++            "linked": bool(linked),
++            "session": sha12(sid) if sid else None,
++            "session_id": sid or None,
++            "tool_use_id": tool if tool else None,
++            "agent_id": agent_id or None,
++            "agent_type": agent_type or None,
++            "hook_event": hook_event or None,
++            "parent_session": sha12(parent) if parent else None,
+             "permission_mode": permission if permission in known_permissions else None,
+             "python": sys.executable, "python_version": list(sys.version_info[:3]),
+             "state_source": state_location()[1]}
+@@ -915,13 +933,110 @@ def file_lock(path):
+         yield
+ 
+ 
++AUDIT_ARCHIVE_PREFIX = "audit-"
++AUDIT_ROLLUP_NAME = "audit-rollup.json"
++
++
++def _audit_records_of(path: Path):
++    try:
++        for line in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
++            if not line.strip():
++                continue
++            try:
++                rec = json.loads(line)
++            except Exception:
++                continue
++            if isinstance(rec, dict):
++                yield rec
++    except OSError:
++        return
++
++
++def _audit_rollup_add(base: Path, records) -> None:
++    """把刚轮转出的 active 文件记录并入按天/规则指纹滚动摘要（每段只入一次）。"""
++    path = base / AUDIT_ROLLUP_NAME
++    data = load_json(path, {})
++    if not isinstance(data, dict) or data.get("version") != 1:
++        data = {}
++    by_day = data.get("by_day") if isinstance(data.get("by_day"), dict) else {}
++    by_day_rules = data.get("by_day_rules") if isinstance(data.get("by_day_rules"), dict) else {}
++    by_rules = data.get("by_rules") if isinstance(data.get("by_rules"), dict) else {}
++    for rec in records:
++        day = str(rec.get("ts") or "")[:10] or "(无时间)"
++        rev = str(rec.get("rules") or "(无指纹/旧规则层)")
++        bucket = by_day.setdefault(day, {"total": 0, "allow": 0, "deny": 0, "error": 0})
++        bucket["total"] = int(bucket.get("total") or 0) + 1
++        decision = rec.get("decision") or "unknown"
++        if decision in ("allow", "deny", "error"):
++            bucket[decision] = int(bucket.get(decision) or 0) + 1
++        rules_day = by_day_rules.setdefault(day, {})
++        rules_day[rev] = int(rules_day.get(rev) or 0) + 1
++        by_rules[rev] = int(by_rules.get(rev) or 0) + 1
++    data.update({"version": 1, "updated": time.strftime("%Y-%m-%dT%H:%M:%S"),
++                 "by_day": by_day, "by_day_rules": by_day_rules, "by_rules": by_rules})
++    save_json(path, data)
++
++
++def _audit_archive_name(base: Path, mtime: float) -> Path:
++    stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(mtime))
++    cand = base / ("%s%s.jsonl" % (AUDIT_ARCHIVE_PREFIX, stamp))
++    n = 1
++    while cand.exists():
++        cand = base / ("%s%s-%d.jsonl" % (AUDIT_ARCHIVE_PREFIX, stamp, n))
++        n += 1
++    return cand
++
++
++def _audit_rotate(path: Path, cfg: dict) -> None:
++    """轮转：active 记录并入滚动摘要；旧 audit.1 归档为 audit-<时间>.jsonl；active → audit.1。"""
++    base = path.parent
++    try:
++        _audit_rollup_add(base, list(_audit_records_of(path)))
++    except Exception:
++        pass
++    legacy = base / "audit.1.jsonl"
++    if legacy.is_file():
++        try:
++            dest = _audit_archive_name(base, legacy.stat().st_mtime)
++            os.replace(legacy, dest)
++        except OSError:
++            pass
++    os.replace(path, legacy)
++    _audit_prune_archives(base, cfg)
++
++
++def _audit_prune_archives(base: Path, cfg: dict) -> None:
++    """归档保留窗口与反馈事件一致（feedback_retention_days，默认 30 天）。"""
++    try:
++        days = int(cfg.get("audit_retention_days") or cfg.get("feedback_retention_days") or 30)
++    except Exception:
++        days = 30
++    if days <= 0:
++        return
++    cutoff = time.time() - days * 86400
++    for f in base.glob("%s*.jsonl" % AUDIT_ARCHIVE_PREFIX):
++        try:
++            if f.is_file() and f.stat().st_mtime < cutoff:
++                f.unlink()
++        except OSError:
++            pass
++
++
++def audit_rollup(sd=None) -> dict:
++    """只读读取审计滚动摘要（按天/规则指纹）。"""
++    base = Path(sd) if sd is not None else state_dir(create=False)
++    data = load_json(base / AUDIT_ROLLUP_NAME, {})
++    return data if isinstance(data, dict) else {}
++
++
+ def audit(record: dict) -> str:
+     try:
++        cfg = load_config()
+         path = state_dir() / AUDIT_NAME
+         line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), **record}, ensure_ascii=False)
+         with file_lock(path.with_suffix(".lock")):
+-            if path.exists() and path.stat().st_size > limit("audit_max_bytes"):
+-                path.replace(path.with_name("audit.1.jsonl"))
++            if path.exists() and path.stat().st_size > limit("audit_max_bytes", cfg):
++                _audit_rotate(path, cfg)
+             with path.open("a", encoding="utf-8", newline="\n") as stream:
+                 stream.write(line + "\n")
+         return ""
+@@ -1014,6 +1129,8 @@ def feedback_write(kind: str, cfg: dict = None, **fields) -> str:
+         base.mkdir(parents=True, exist_ok=True)
+         path = base / ("events-%s.jsonl" % time.strftime("%Y-%m-%d"))
+         record = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "kind": kind}
++        if "rules" not in fields:
++            record["rules"] = rules_rev()
+         record.update({k: v for k, v in fields.items() if v is not None})
+         line = json.dumps(record, ensure_ascii=False)
+         with file_lock(base / ".lock"):
+@@ -1032,6 +1149,82 @@ def feedback_write(kind: str, cfg: dict = None, **fields) -> str:
+         return "反馈记录不可写（%s）" % type(exc).__name__
+ 
+ 
++_HOOK_TIMERS = {}
++
++
++def _iso_now() -> str:
++    return time.strftime("%Y-%m-%dT%H:%M:%S")
++
++
++def hook_begin(name: str, event: dict = None, cfg: dict = None) -> dict:
++    """记录 hook 开始（feedback 事件；进程被 30s 超时杀掉时留下未配对 start）。"""
++    started_at = time.time()
++    timer = {"hook_id": "%s-%d-%d" % (name, os.getpid(), time.time_ns()),
++             "hook_started_at": _iso_now(), "started_wall": started_at,
++             "started_mono": time.monotonic(), "session": None, "adapter": host_adapter()}
++    _HOOK_TIMERS[name] = timer
++    if event:
++        hook_bind(name, event)
++    try:
++        timeout = limit("hook_timeout_ms", cfg)
++    except Exception:
++        timeout = LIMITS["hook_timeout_ms"]
++    feedback_write("hook", cfg=cfg, hook=name, hook_id=timer["hook_id"],
++                   hook_phase="start", hook_started_at=timer["hook_started_at"],
++                   hook_finished_at=None, hook_elapsed_ms=None,
++                   hook_timeout_ms=timeout, hook_over_timeout=None,
++                   session=timer["session"], adapter=timer["adapter"], pid=os.getpid())
++    return timer
++
++
++def hook_bind(name: str, event: dict) -> None:
++    """绑定事件里的会话指纹/适配器，供完成事件与审计记录复用。"""
++    timer = _HOOK_TIMERS.get(name)
++    if not timer or not isinstance(event, dict):
++        return
++    sid = event_id(event, "session_id")
++    if sid:
++        timer["session"] = sha12(sid)
++    if event_id(event, "hook_event_name") or event_id(event, "hook_event"):
++        timer["hook_event"] = event_id(event, "hook_event_name") or event_id(event, "hook_event")
++
++
++def hook_fields(name: str = "gate") -> dict:
++    """当前活跃 hook 的开始/耗时字段；无计时（测试直接调 emit）返回空 dict。"""
++    timer = _HOOK_TIMERS.get(name)
++    if not timer:
++        return {}
++    elapsed = max(0, int(round((time.monotonic() - timer["started_mono"]) * 1000)))
++    return {"hook_id": timer["hook_id"],
++            "hook_started_at": timer["hook_started_at"],
++            "hook_elapsed_ms": elapsed}
++
++
++def hook_end(name: str = "gate", event: dict = None, cfg: dict = None,
++             status: str = "done") -> int:
++    """记录 hook 完成与总耗时（毫秒）；与开始事件同名 hook_id 配对。"""
++    timer = _HOOK_TIMERS.pop(name, None)
++    if not timer:
++        return 0
++    if event:
++        sid = event_id(event, "session_id")
++        if sid:
++            timer["session"] = sha12(sid)
++    elapsed = max(0, int(round((time.monotonic() - timer["started_mono"]) * 1000)))
++    try:
++        timeout = limit("hook_timeout_ms", cfg)
++    except Exception:
++        timeout = LIMITS["hook_timeout_ms"]
++    feedback_write(
++        "hook", cfg=cfg, hook=name, hook_id=timer["hook_id"], hook_phase="finish",
++        hook_started_at=timer["hook_started_at"], hook_finished_at=_iso_now(),
++        hook_elapsed_ms=elapsed, hook_timeout_ms=timeout,
++        hook_over_timeout=bool(elapsed >= timeout), hook_status=status,
++        session=timer["session"], adapter=timer["adapter"], pid=os.getpid(),
++        hook_event=timer.get("hook_event"))
++    return elapsed
++
++
+ def emit(code: int, rule: str = "", reason: str = "", hint: str = "",
+          event: dict = None, explain: bool = False, mode: str = "",
+          fmt: str = "exit", cfg: dict = None) -> None:
+@@ -1042,18 +1235,23 @@ def emit(code: int, rule: str = "", reason: str = "", hint: str = "",
+     sid = str((event or {}).get("session_id") or "")
+     cmd = extract_command(event or {})
+     decision = "deny" if code == DENY else ("allow" if code == ALLOW else "error")
++    redacted_reason = redact_text(reason)
++    redacted_hint = redact_text(hint)
++    redacted_cmd = redact_text(cmd) if cmd else ""
++    reason_max = limit("reason_audit_max")
+     record = {
+         "tool": (event or {}).get("_tool", tool_name(event or {})),
+         "mode": mode,
+         "decision": decision,
+         "rule": rule,
+-        "reason": redact_text(reason)[:limit("reason_audit_max")],
++        "reason": redacted_reason[:reason_max],
++        "reason_len": len(reason),
+         "host": os.environ.get("AGENT_GOVERNANCE_HOST") == "1",   # 区分宿主调用与手工调用
+         "session": sha12(sid) if sid else "",              # 会话指纹，便于按会话复盘
+         "rules": rules_rev(),                              # 规则层指纹，区分升级前后记录
+     }
+     if cmd:
+-        record["cmd"] = redact_cmd(cmd)                    # 脱敏后的命令摘要（≤200）
++        record["cmd"] = redacted_cmd[:limit("cmd_audit_max")]  # 脱敏后的命令摘要（≤cmd_audit_max）
+         record["cmd_len"] = len(cmd)                       # 原始长度，判断是否截断
+     record["runtime"] = event_metadata(event or {}, "policy")
+     auth = (event or {}).get("_auth")
+@@ -1061,6 +1259,9 @@ def emit(code: int, rule: str = "", reason: str = "", hint: str = "",
+         record["auth"] = {k: auth.get(k) for k in
+                           ("source", "adapter", "turn_bound", "msg_sha", "turn", "slot_ts", "override")
+                           if auth.get(k) is not None}
++    hook = hook_fields("gate")
++    if hook:
++        record.update(hook)
+     failure = audit(record)
+     if failure:
+         if codex_active() and code == ALLOW:
+@@ -1073,6 +1274,7 @@ def emit(code: int, rule: str = "", reason: str = "", hint: str = "",
+     except Exception:
+         tool_kind = ""
+     capture_cmd = bool(cfg.get("feedback_capture_cmd", True))
++    cmd_full_len = len(cmd) if cmd else None
+     feedback_write(
+         "policy",
+         cfg=cfg,
+@@ -1082,16 +1284,21 @@ def emit(code: int, rule: str = "", reason: str = "", hint: str = "",
+         mode=mode,
+         decision=decision,
+         rule=rule or None,
+-        reason=(redact_text(reason)[:limit("reason_hint_max")] if reason else None),
+-        hint=(redact_text(hint)[:limit("reason_hint_max")] if hint else None),
++        reason=(redacted_reason[:limit("reason_hint_max")] if reason else None),
++        reason_len=(len(reason) if reason else None),
++        hint=(redacted_hint[:limit("reason_hint_max")] if hint else None),
++        hint_len=(len(hint) if hint else None),
+         auth_source=(auth or {}).get("source") if isinstance(auth, dict) else None,
+         turn_bound=(auth or {}).get("turn_bound") if isinstance(auth, dict) else None,
+         call=record["runtime"].get("call"),
+         session=record["session"] or None,
+-        cmd_digest=(redact_cmd(cmd, 120) if (cmd and capture_cmd) else None),
+-        cmd_full=(redact_cmd(cmd, limit("feedback_cmd_max")) if (cmd and capture_cmd) else None),
++        cmd_digest=(redacted_cmd[:limit("cmd_digest_max")] if (cmd and capture_cmd) else None),
++        cmd_digest_len=(len(cmd) if (cmd and capture_cmd) else None),
++        cmd_full=(redacted_cmd[:limit("feedback_cmd_max")] if (cmd and capture_cmd) else None),
++        cmd_full_len=(cmd_full_len if (cmd and capture_cmd) else None),
+         cmd_len=(len(cmd) if cmd else None),
+         rules=record["rules"],
++        **hook,
+     )
+ 
+     if code == ALLOW and not explain:
+diff --git a/.agov/hook/doctor.py b/.agov/hook/doctor.py
+index 9785bb6..6040769 100644
+--- a/.agov/hook/doctor.py
++++ b/.agov/hook/doctor.py
+@@ -28,6 +28,7 @@ AGENTS_MAX_CHARS = 8000
+ HOST_COVERAGE_NOTES = (
+     (".trae/hooks.json",
+      "Trae：DeleteFile 不触发 PreToolUse（删除红线与 plan 写保护需宿主权限审批兜底）；"
++     "当前模板只有 UserPromptSubmit/PreToolUse，缺 SubagentStart/PostToolUse；"
+      "接入后按 .agov/hook/README.md「宿主工具覆盖检查」逐项探针"),
+     (".codex/hooks.json",
+      "Codex：apply_patch 覆盖依赖宿主版本；/hooks 命令串变化会静默失效；hook 脚本/解释器缺失时命令可能以非 2 退出导致 fail-open；未覆盖时靠审批/沙箱；"
+@@ -99,6 +100,170 @@ def host_coverage(root) -> list:
+     return out
+ 
+ 
++HOST_EXPECTED_EVENTS = {
++    "trae": ("UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStart"),
++    "codex": ("UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStart",
++              "SessionStart", "PermissionRequest"),
++    "workbuddy": ("UserPromptSubmit", "PreToolUse", "PostToolUse", "SubagentStart"),
++    "pi": ("input", "context", "tool_call"),
++}
++
++
++def _hook_events_from_file(path: Path) -> tuple:
++    """读取 hooks 配置文件里已订阅的事件名；解析失败返回 ([], 原因)。"""
++    try:
++        data = json.loads(path.read_text(encoding="utf-8"))
++    except OSError as exc:
++        return [], "不可读（%s）" % type(exc).__name__
++    except Exception:
++        return [], "JSON 不可解析"
++    hooks = data.get("hooks") if isinstance(data, dict) else None
++    if not isinstance(hooks, dict):
++        return [], "缺 hooks 对象"
++    events = sorted(str(k) for k in hooks if hooks.get(k))
++    return events, ""
++
++
++def host_event_matrix(root) -> list:
++    """宿主事件覆盖矩阵：从模板/配置/扩展文件读取已配置事件，缺项明确列出（无法探测写未知）。"""
++    root = Path(root)
++    rows = []
++
++    def add_row(host, source_files, events, notes):
++        expected = list(HOST_EXPECTED_EVENTS.get(host, ()))
++        if host == "pi":
++            present_events = [e for e in expected if e in events]
++        else:
++            present_events = [e for e in expected if e in events]
++        missing = [e for e in expected if e not in present_events]
++        rows.append({"host": host, "configs": [str(p) for p in source_files],
++                     "present": bool(source_files),
++                     "events": present_events,
++                     "configured_events": sorted(set(events)),
++                     "missing": missing, "notes": notes})
++
++    # Trae
++    trae = root / ".trae" / "hooks.json"
++    if trae.is_file():
++        ev, err = _hook_events_from_file(trae)
++        add_row("trae", [".trae/hooks.json"], ev,
++                err or ("模板仅 UserPromptSubmit/PreToolUse，缺 SubagentStart/PostToolUse；"
++                        "DeleteFile 不触发 PreToolUse"))
++    else:
++        add_row("trae", [], [], "未找到 .trae/hooks.json")
++    # Codex
++    codex = root / ".codex" / "hooks.json"
++    if codex.is_file():
++        ev, err = _hook_events_from_file(codex)
++        add_row("codex", [".codex/hooks.json"], ev, err or "")
++    else:
++        add_row("codex", [], [], "未找到 .codex/hooks.json")
++    # WorkBuddy（用户级优先，兼容项目级旧配置）
++    wb_files, wb_events, wb_errs = [], [], []
++    for path in _workbuddy_settings_paths():
++        if path.is_file():
++            wb_files.append(str(path))
++            ev, err = _hook_events_from_file(path)
++            wb_events.extend(ev)
++            if err:
++                wb_errs.append(err)
++    legacy = root / ".codebuddy" / "settings.json"
++    if legacy.is_file() and not wb_files:
++        wb_files.append(str(legacy))
++        ev, err = _hook_events_from_file(legacy)
++        wb_events.extend(ev)
++        if err:
++            wb_errs.append(err)
++    if wb_files:
++        add_row("workbuddy", wb_files, sorted(set(wb_events)),
++                "；".join(wb_errs) or "用户级 settings.json；新会话/重启后确认已加载")
++    else:
++        add_row("workbuddy", [], [], "未找到 WorkBuddy 用户级 settings.json")
++    # pi（扩展源文件中的事件）
++    pi = root / ".pi" / "extensions" / "agent-governance.ts"
++    if pi.is_file():
++        try:
++            text = pi.read_text(encoding="utf-8", errors="replace")
++        except OSError:
++            text = ""
++        ev = [e for e in ("input", "context", "tool_call") if e in text]
++        add_row("pi", [".pi/extensions/agent-governance.ts"], ev,
++                "project trust 资源：未信任时不加载（无判定无审计）")
++    else:
++        add_row("pi", [], [], "未找到 .pi/extensions/agent-governance.ts")
++    return rows
++
++
++def host_event_coverage_line(row: dict) -> str:
++    """事件覆盖矩阵单行摘要。"""
++    if not row.get("present"):
++        return "%s=未配置（缺 %s）" % (row["host"], "、".join(row.get("missing") or []))
++    missing = row.get("missing") or []
++    return "%s=已配置 %s%s" % (
++        row["host"], "、".join(row.get("events") or []) or "无",
++        ("；缺 " + "、".join(missing)) if missing else "")
++
++
++def host_adapter_evidence(sd=None, since: str = "") -> dict:
++    """从审计与反馈事件读取各 adapter 最近一次宿主调用时间（只读，缺证据返回空）。"""
++    sd = Path(sd) if sd is not None else C.state_dir(create=False)
++    latest = {}
++    try:
++        for _raw, rec in _all_audit_records(sd, since):
++            if rec.get("host") is not True:
++                continue
++            meta = rec.get("runtime") if isinstance(rec.get("runtime"), dict) else {}
++            adapter = str(meta.get("adapter") or "legacy")
++            ts = str(rec.get("ts") or "")
++            if ts and ts > latest.get(adapter, {}).get("ts", ""):
++                latest[adapter] = {"ts": ts, "source": "audit"}
++    except Exception:
++        pass
++    try:
++        import feedback as feedback_mod
++        for e in feedback_mod.load_events(since):
++            if e.get("kind") not in ("policy", "prompt", "mode"):
++                continue
++            adapter = str(e.get("adapter") or "")
++            ts = str(e.get("ts") or "")
++            if not adapter or not ts:
++                continue
++            if ts > latest.get(adapter, {}).get("ts", ""):
++                latest[adapter] = {"ts": ts, "source": "feedback"}
++    except Exception:
++        pass
++    return latest
++
++
++def trust_and_loading(root, sd=None, since: str = "") -> tuple:
++    """项目信任与扩展加载状态：基于模板/配置/审计证据，无法探测明确写未知，不编造。"""
++    rows = {r["host"]: r for r in host_event_matrix(root)}
++    evidence = host_adapter_evidence(sd, since)
++    trust, loading = [], []
++    for host in ("trae", "codex", "workbuddy", "pi"):
++        row = rows.get(host) or {}
++        present = bool(row.get("present"))
++        ev = evidence.get(host)
++        if not present and not ev:
++            t_status, l_status = "未配置（无信任对象）", "未配置（未加载）"
++            l_detail = "未发现配置/扩展文件，也无宿主调用证据"
++        else:
++            t_status = "未知（宿主侧信任状态无法从仓库静态探测）"
++            if ev:
++                l_status = "已观测到宿主调用（仅证明窗口内加载过）"
++                l_detail = "最近宿主事件 %s（来源 %s）" % (ev.get("ts"), ev.get("source"))
++            else:
++                l_status = "配置存在但未观测到宿主调用（未知：未信任/未启用/窗口内未触发）"
++                l_detail = "仅配置/模板存在，无宿主调用审计证据"
++        trust.append({"host": host, "status": t_status,
++                      "configured": present, "events": row.get("events") or [],
++                      "missing": row.get("missing") or [],
++                      "evidence": ev})
++        loading.append({"host": host, "status": l_status, "detail": l_detail,
++                        "configured": present, "evidence": ev})
++    return trust, loading
++
++
+ # 四宿主多代理（子任务）血缘能力矩阵：只列已实测/待探针/未知，不推断（D-065，T-053）
+ MULTIAGENT_MATRIX = (
+     ("pi", "已实测", "env AGENT_GOVERNANCE_SESSION_ID → parent_session_id → delegated 槽"),
+@@ -133,9 +298,10 @@ def agents_issues(root: Path) -> list:
+     text = path.read_text(encoding="utf-8", errors="replace")
+     lines = text.splitlines()
+     issues = []
+-    if len(text) > AGENTS_MAX_CHARS:
++    max_chars = C.limit("agents_max_chars")
++    if len(text) > max_chars:
+         issues.append("超过字符预算 %d：%d 字符（细则迁往 .agov/docs 或 references）"
+-                      % (AGENTS_MAX_CHARS, len(text)))
++                      % (max_chars, len(text)))
+     placeholders = sorted(set(re.findall(r"\{\{[^}]+\}\}", text)))
+     if placeholders:
+         issues.append("残留占位符：%s" % ", ".join(placeholders))
+@@ -178,9 +344,14 @@ def _audit_records(path: Path, since: str = "", rules: str = "") -> list:
+ 
+ 
+ def _audit_sources(sd: Path) -> list:
+-    """审计文件按旧→新排列：轮转文件 audit.1.jsonl 在前，当前 audit.jsonl 在后。"""
++    """审计文件按旧→新排列：归档 audit-*.jsonl 在前，兼容 audit.1.jsonl，当前 audit.jsonl 最后。"""
+     base = Path(sd)
+-    return [p for p in (base / "audit.1.jsonl", base / C.AUDIT_NAME) if p.exists()]
++    paths = []
++    for p in (sorted(base.glob("audit-*.jsonl")) + [base / "audit.1.jsonl",
++                                                    base / C.AUDIT_NAME]):
++        if p.exists() and p not in paths:
++            paths.append(p)
++    return paths
+ 
+ 
+ def _all_audit_records(sd: Path, since: str = "", rules: str = "") -> list:
+@@ -227,6 +398,7 @@ def stats_data(sd: Path, since: str = "", rules: str = "") -> dict:
+             for (rev, rule), n in sorted(cross.items(),
+                                          key=lambda kv: (-kv[1], kv[0][0], kv[0][1]))
+         ],
++        "rollup": C.audit_rollup(sd),
+     }
+ 
+ 
+@@ -262,6 +434,19 @@ def audit_stats(sd: Path, since: str = "", rules: str = "") -> int:
+         print("按指纹×规则（拒绝/异常）：")
+         for item in data["denies_by_rules_rule"]:
+             print("  %-16s %-24s %d" % (item["rules"], item["rule"], item["count"]))
++    rollup = data.get("rollup") or {}
++    if rollup.get("by_day"):
++        print("滚动摘要（已轮转历史，按天）：")
++        for day, bucket in sorted((rollup.get("by_day") or {}).items()):
++            if isinstance(bucket, dict):
++                print("  %-24s 共%d（放行%d/拒绝%d/异常%d）" % (
++                    day, bucket.get("total", 0), bucket.get("allow", 0),
++                    bucket.get("deny", 0), bucket.get("error", 0)))
++    if rollup.get("by_day_rules"):
++        print("滚动摘要（已轮转历史，按天/规则指纹）：")
++        for day, revs in sorted((rollup.get("by_day_rules") or {}).items()):
++            if isinstance(revs, dict):
++                print("  %s：%s" % (day, json.dumps(revs, ensure_ascii=False)))
+     return 0
+ 
+ 
+@@ -297,53 +482,41 @@ def _cmd_shape(cmd: str) -> str:
+ 
+ 
+ def _readonly_lead(cmd: str) -> bool:
+-    """整条命令（跳过前导 cd/赋值）是否各段都落在只读白名单，用于标记误拒候选。"""
++    """只读误拒候选：全量审计窗口内委托 cmd_policy 解析，保守判定整条命令是否只读。
++
++    覆盖只读动词白名单（含 xargs/awk/git 只读子命令/治理脚本只读子命令）、全部残余只读的
++    控制流（for/while/if 等）与只读 heredoc/数据区（如 cat/python 只读 heredoc）。
++    任何写/删/状态/未知/无法解析都不算候选，避免误伤真拒绝。
++    """
+     text = (cmd or "").strip()
+-    if not text or "$(" in text or "`" in text:
+-        return False
+-    if re.search(r"(?im)(^|[;&|]\s*)(for|if|while|until|switch|function|try|catch)\b",
+-                 text):
++    if not text:
+         return False
+     try:
+         import cmd_policy as P
+     except Exception:
+         return False
+-    write_words = r"(?i)\b(remove-item|rm|del|erase|set-content|out-file|add-content|clear-content|move-item|copy-item|new-item|mkdir|rename-item|tee-object|sed\s+-i)\b"
+-    if re.search(write_words, text):
++    try:
++        analysis = P.analyze(text)
++    except Exception:
++        return False
++    if not analysis.get("ok"):
+         return False
+-    extra_verbs = {"sort", "uniq", "find", "javap", "foreach-object"}
+-    extra_git = {"check-ignore"}
+-    parts = _segments_of(text, P)
+-    if not parts:
++    segs = analysis.get("segments") or []
++    if not segs:
+         return False
+-    for seg in parts:
+-        m = re.match(r"([A-Za-z_][\w.-]*)(.*)", seg, re.S)
+-        if not m:
+-            return False
+-        verb = m.group(1).lower()
+-        rest = m.group(2)
+-        if verb in ("cd", "pushd", "set-location", "sl") or re.match(
+-                r"^[A-Za-z_][A-Za-z0-9_]*=", seg):
+-            continue
+-        if verb == "git":
+-            words = [t for t in rest.split() if not t.startswith("-")]
+-            if not (words and (words[0].lower() in P.GIT_READ_SUBCMDS
+-                               or words[0].lower() in extra_git)):
+-                return False
+-        elif verb == "xargs":
+-            words = [t for t in rest.split() if not t.startswith("-")]
+-            if not (words and (words[0].lower() in P.READ_SIMPLE
+-                               or words[0].lower() in extra_verbs)):
+-                return False
+-        elif verb == "find":
+-            if re.search(r"(?i)(-delete|-exec\s+(rm|del|remove-item))", rest):
+-                return False
+-        elif verb == "sed":
+-            if any(t == "-i" or t.startswith("--in-place") for t in rest.split()):
+-                return False
+-        elif verb not in P.READ_SIMPLE and verb not in extra_verbs:
+-            return False
+-    return True
++    if analysis.get("all_read"):
++        return True
++    if any((s.get("verb") or "").lower() in P.CONTROL_FLOW_WORDS for s in segs):
++        try:
++            if P.control_flow_all_read(segs):
++                return True
++        except Exception:
++            pass
++    # 数据区仅当所有分段自身只读（例如只读 python heredoc/cat heredoc）；exec 正文不算。
++    if any(s.get("has_data_region") for s in segs):
++        if all(s.get("cap") == "read" for s in segs):
++            return True
++    return False
+ 
+ 
+ def denies_data(sd: Path, since: str = "", rules: str = "", last: int = 20,
+@@ -360,7 +533,10 @@ def denies_data(sd: Path, since: str = "", rules: str = "", last: int = 20,
+             "mode": rec.get("mode") or "", "tool": rec.get("tool") or "",
+             "cmd": rec.get("cmd") or "", "reason": rec.get("reason") or "",
+         })
+-    out = {"total": len(records), "records": items}
++    out = {"total": len(records), "records": items,
++           "sources": [p.name for p in _audit_sources(sd)],
++           "window": {"start": min((str(rec.get("ts") or "") for _, rec in records), default=""),
++                      "end": max((str(rec.get("ts") or "") for _, rec in records), default="")}}
+     if group:
+         by_rule = defaultdict(int)
+         by_rev = defaultdict(int)
+@@ -458,8 +634,7 @@ def main() -> int:
+             return 2
+     if args.diagnostic:
+         state, origin = C.state_location()
+-        current = state / C.AUDIT_NAME
+-        paths = (state / "audit.1.jsonl", current)
++        paths = _audit_sources(state)
+         status = "absent"
+         records = []
+         try:
+@@ -475,15 +650,23 @@ def main() -> int:
+             evidence = {key: value[-limit:] for key, value in evidence.items()}
+         import feedback as feedback_mod
+         cfg = C.load_config()
++        root = C.repo_root()
+         effective_limits, _overridden = limits_view(cfg)
++        trust, loading = trust_and_loading(root, state, since)
+         print(json.dumps({
+             "version": 1, "doctor_python": sys.executable,
+-            "state": {"path": str(state), "source": origin, "audit": status, "writable": None},
++            "state": {"path": str(state), "source": origin, "audit": status, "writable": None,
++                      "note": "默认 .git/agent-governance；.agov/state 仅非 git 回落或显式覆盖"},
+             "feedback": {"enabled": cfg.get("feedback_enabled") is not False,
+                          "files": len(feedback_mod.event_files()),
+                          "events": len(feedback_mod.load_events(since))},
+             "limits": effective_limits,
+-            "coverage_notes": host_coverage(C.repo_root()), "evidence": evidence,
++            "coverage_notes": host_coverage(root), "evidence": evidence,
++            "event_coverage": host_event_matrix(root),
++            "project_trust": trust,
++            "extension_loading": loading,
++            "audit_sources": [str(p) for p in paths],
++            "rollup": C.audit_rollup(state),
+             "multiagent": [{"host": h, "state": st, "detail": d}
+                             for h, st, d in multiagent_matrix()],
+             "commands": ["python -X utf8 .agov/hook/doctor.py --stats --denies",
+@@ -548,6 +731,7 @@ def main() -> int:
+ 
+     sd, source = C.state_location()
+     _line("state", "%s（来源 %s，写入能力需实际证据）" % (sd, source))
++    _line("状态说明", "默认 .git/agent-governance；.agov/state 仅非 git 仓库回落或显式 AGENT_GOVERNANCE_STATE 覆盖（见 README）")
+ 
+     cfg = C.load_config()
+     _line("config", json.dumps({k: cfg.get(k) for k in
+@@ -563,6 +747,12 @@ def main() -> int:
+     _line("多代理", "；".join("%s=%s" % (h, st) for h, st, _ in multiagent_matrix()))
+     for host, state, detail in multiagent_matrix():
+         _line("", "%s：%s（%s）" % (host, state, detail))
++    event_rows = host_event_matrix(root)
++    _line("事件覆盖", "；".join(host_event_coverage_line(r) for r in event_rows))
++    trust_state, loading_state = trust_and_loading(root, sd)
++    _line("项目信任", "；".join("%s=%s" % (x["host"], x["status"]) for x in trust_state))
++    for item in loading_state:
++        _line("扩展加载", "%s：%s（%s）" % (item["host"], item["status"], item["detail"]))
+ 
+     manual = C.load_mode(C.MANUAL_SESSION)
+     slots = C.list_modes()
+diff --git a/.agov/hook/feedback.py b/.agov/hook/feedback.py
+index 1189cba..f433bd3 100644
+--- a/.agov/hook/feedback.py
++++ b/.agov/hook/feedback.py
+@@ -16,6 +16,7 @@ from __future__ import annotations
+ 
+ import argparse
+ import json
++import re
+ import sys
+ import time
+ from collections import defaultdict
+@@ -56,25 +57,29 @@ def load_events(since: str = "") -> list:
+ 
+ 
+ def audit_snapshot() -> dict:
+-    """一次遍历两代 audit：是否读到文件、最早 ts、调用标识与宿主审计时间。"""
++    """读取全部审计代（archive + audit.1 + audit.jsonl）：是否读到、最早 ts、调用标识与宿主审计时间。"""
+     calls, host_times, times = set(), [], []
+     found = False
++    files = []
+     sd = C.state_dir(create=False)
+-    for name in ("audit.1.jsonl", C.AUDIT_NAME):
+-        path = sd / name
++    paths = list(sd.glob("audit-*.jsonl")) + [sd / "audit.1.jsonl", sd / C.AUDIT_NAME]
++    seen_lines = set()
++    for path in paths:
+         if not path.is_file():
+             continue
++        found = True
++        files.append(path.name)
+         try:
+             for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+-                if not line.strip():
++                if not line.strip() or line in seen_lines:
+                     continue
++                seen_lines.add(line)
+                 try:
+                     rec = json.loads(line)
+                 except Exception:
+                     continue
+                 if not isinstance(rec, dict):
+                     continue
+-                found = True
+                 ts = str(rec.get("ts") or "")
+                 if ts:
+                     times.append(ts)
+@@ -86,55 +91,120 @@ def audit_snapshot() -> dict:
+         except OSError:
+             continue
+     return {"has_audit": found, "start": min(times) if times else "",
+-            "calls": calls, "host_times": host_times}
++            "calls": calls, "host_times": host_times, "files": files}
+ 
+ 
+ def diagnose(events: list, audit: dict = None) -> dict:
+     """按四类原因归因：未触发、工具未覆盖、记录丢失、过期未核对、宿主异常。
+ 
+-    lost 只统计 audit 两代窗口内（ts >= 最早 audit 时间）仍查不到对应 call 的事件；
+-    窗口外或无法核对（无 audit 文件/无有效 ts）记入 expired，不误报丢失。
++    lost 只统计 audit 全代窗口内（ts >= 最早 audit 时间）仍查不到对应 call 的事件；
++    窗口外或无法核对（无 audit 文件/无有效 ts）记入 expired，并按天/规则指纹给出滚动摘要。
++    缺 call 字段的 policy 事件（宿主未给 tool_use_id 等）只记缺口，不计丢失/过期。
+     """
+     prompts = [e for e in events if e.get("kind") == "prompt"]
+     policies = [e for e in events if e.get("kind") == "policy"]
+     observes = [e for e in events if e.get("kind") == "observe"]
+     errors = [e for e in events if e.get("kind") == "error"]
+     snap = audit if isinstance(audit, dict) else audit_snapshot()
+-    out = {"untriggered": 0, "uncovered": [], "lost": 0, "expired": 0, "host_errors": []}
++    out = {"untriggered": 0, "uncovered": [], "lost": 0, "expired": 0,
++           "host_errors": [], "expired_by_day": {}, "expired_by_rules": {},
++           "expired_reasons": {}, "policy_missing_call": 0}
+     latest_prompt = max((str(e.get("ts") or "") for e in prompts), default="")
+     if (prompts and not policies and latest_prompt and snap.get("has_audit")
+             and any(t > latest_prompt for t in snap.get("host_times") or [])):
+         out["untriggered"] = 1
+     policy_calls = {e.get("call") for e in policies if e.get("call")}
++    out["policy_missing_call"] = sum(1 for e in policies if not e.get("call"))
+     for obs in observes:
+         if (obs.get("phase") == "PostToolUse" and obs.get("call")
+                 and obs.get("call") not in policy_calls):
+             out["uncovered"].append({"tool": obs.get("tool"), "call": obs.get("call")})
+-    call_ts = {}
++    call_info = {}
+     for e in policies:
+         call = e.get("call")
+         if call:
+             ts = str(e.get("ts") or "")
+-            if call not in call_ts or ts > call_ts[call]:
+-                call_ts[call] = ts
+-    if call_ts:
++            prev = call_info.get(call)
++            if prev is None or ts > prev[0]:
++                call_info[call] = (ts, e.get("rules") or "(无指纹)")
++    if call_info:
+         known = snap.get("calls") or set()
+         start = str(snap.get("start") or "")
+         if not snap.get("has_audit") or not start:
+-            out["expired"] = len(call_ts)
++            reason = "no_audit" if not snap.get("has_audit") else "no_audit_window_start"
++            for call, (ts, rev) in call_info.items():
++                if call in known:
++                    continue
++                out["expired"] += 1
++                out["expired_reasons"][reason] = out["expired_reasons"].get(reason, 0) + 1
++                day = ts[:10] or "(无时间)"
++                out["expired_by_day"][day] = out["expired_by_day"].get(day, 0) + 1
++                out["expired_by_rules"][rev] = out["expired_by_rules"].get(rev, 0) + 1
+         else:
+-            for call, ts in call_ts.items():
++            for call, (ts, rev) in call_info.items():
+                 if call in known:
+                     continue
+                 if ts and ts >= start:
+                     out["lost"] += 1
+                 else:
+                     out["expired"] += 1
++                    reason = "before_audit_window" if ts else "missing_ts"
++                    out["expired_reasons"][reason] = out["expired_reasons"].get(reason, 0) + 1
++                    day = ts[:10] or "(无时间)"
++                    out["expired_by_day"][day] = out["expired_by_day"].get(day, 0) + 1
++                    out["expired_by_rules"][rev] = out["expired_by_rules"].get(rev, 0) + 1
+     out["host_errors"] = [{"ts": e.get("ts"), "kind": e.get("kind"),
+                            "detail": e.get("detail")} for e in errors][-10:]
+     return out
+ 
+ 
++def _hook_timing(events: list) -> dict:
++    """汇总 hook 开始/完成/耗时，暴露 30s 超时（缺字段的旧事件忽略，不误报）。"""
++    try:
++        timeout_ms = C.limit("hook_timeout_ms")
++    except Exception:
++        timeout_ms = 30000
++    starts, finishes = {}, {}
++    durations = []
++    over = 0
++    missing = 0
++    for e in events:
++        if e.get("kind") != "hook":
++            continue
++        hid = e.get("hook_id")
++        phase = e.get("hook_phase")
++        if not hid or not phase:
++            missing += 1
++            continue
++        if phase == "start":
++            starts[hid] = e
++        elif phase == "finish":
++            finishes[hid] = e
++            ms = e.get("hook_elapsed_ms")
++            if isinstance(ms, (int, float)) and not isinstance(ms, bool):
++                durations.append(float(ms))
++                limit_ms = e.get("hook_timeout_ms") if isinstance(e.get("hook_timeout_ms"), (int, float)) \
++                    else timeout_ms
++                if ms >= limit_ms:
++                    over += 1
++    unfinished = [starts[k] for k in starts if k not in finishes]
++    durations_sorted = sorted(durations)
++    return {
++        "starts": len(starts),
++        "finishes": len(finishes),
++        "unfinished": len(unfinished),
++        "unfinished_samples": [
++            {"hook": e.get("hook"), "hook_id": e.get("hook_id"),
++             "hook_started_at": e.get("hook_started_at"),
++             "session": e.get("session")} for e in unfinished[-5:]],
++        "over_timeout": over,
++        "timeout_ms": timeout_ms,
++        "max_ms": int(durations_sorted[-1]) if durations_sorted else 0,
++        "avg_ms": round(sum(durations_sorted) / len(durations_sorted), 1) if durations_sorted else 0,
++        "missing_fields": missing,
++    }
++
++
+ def aggregate(events: list) -> dict:
+     by_kind = defaultdict(int)
+     prompts_by_mode = defaultdict(int)
+@@ -144,14 +214,32 @@ def aggregate(events: list) -> dict:
+     tools = defaultdict(int)
+     calls_by_session = defaultdict(int)
+     hosts = defaultdict(int)
++    by_day = defaultdict(int)
++    by_day_rules = defaultdict(lambda: defaultdict(int))
++    prompt_triggers = {"total": 0, "injected": 0, "not_injected": 0,
++                       "unknown": 0, "len_total": 0, "len_max": 0}
+     for e in events:
+         kind = e.get("kind") or "unknown"
+         by_kind[kind] += 1
++        day = str(e.get("ts") or "")[:10] or "(无时间)"
++        by_day[day] += 1
+         if e.get("adapter"):
+             hosts[e.get("adapter")] += 1
+         if kind == "prompt":
+             prompts_by_mode[e.get("mode") or "unknown"] += 1
+             prompts_by_rule[e.get("rule") or "unknown"] += 1
++            prompt_triggers["total"] += 1
++            injected = e.get("triggers_injected")
++            if injected is True:
++                prompt_triggers["injected"] += 1
++            elif injected is False:
++                prompt_triggers["not_injected"] += 1
++            else:
++                prompt_triggers["unknown"] += 1
++            tlen = e.get("triggers_len")
++            if isinstance(tlen, int) and not isinstance(tlen, bool) and tlen >= 0:
++                prompt_triggers["len_total"] += tlen
++                prompt_triggers["len_max"] = max(prompt_triggers["len_max"], tlen)
+         elif kind == "policy":
+             policy_by_decision[e.get("decision") or "unknown"] += 1
+             if e.get("decision") in ("deny", "error"):
+@@ -160,6 +248,9 @@ def aggregate(events: list) -> dict:
+                 tools[e.get("tool")] += 1
+             if e.get("session"):
+                 calls_by_session[e.get("session")] += 1
++        if kind in ("policy", "prompt"):
++            rev = e.get("rules") or e.get("policy_rules") or "(无指纹)"
++            by_day_rules[day][rev] += 1
+     counts = sorted(calls_by_session.values())
+     dist = {"1": 0, "2-5": 0, "6-10": 0, "11-20": 0, "21+": 0}
+     for n in counts:
+@@ -191,6 +282,11 @@ def aggregate(events: list) -> dict:
+             "max": counts[-1] if counts else 0,
+             "distribution": dist,
+         },
++        "by_day": dict(sorted(by_day.items())),
++        "by_day_rules": {day: dict(sorted(revs.items()))
++                         for day, revs in sorted(by_day_rules.items())},
++        "prompt_triggers": prompt_triggers,
++        "hook_timing": _hook_timing(events),
+         "diagnosis": diagnose(events),
+     }
+ 
+@@ -241,10 +337,30 @@ def cmd_summary(args) -> int:
+     print("  诊断：未触发=%d 工具未覆盖=%d 记录丢失=%d 过期未核对=%d 宿主异常=%d" % (
+         diag["untriggered"], len(diag["uncovered"]), diag["lost"],
+         diag.get("expired", 0), len(diag["host_errors"])))
++    pt = info.get("prompt_triggers") or {}
++    if pt.get("total"):
++        print("  触发摘要注入：注入=%d 未注入=%d 未知=%d，长度合计=%d 最大=%d" % (
++            pt.get("injected", 0), pt.get("not_injected", 0),
++            pt.get("unknown", 0), pt.get("len_total", 0), pt.get("len_max", 0)))
++    ht = info.get("hook_timing") or {}
++    if ht.get("starts") or ht.get("finishes"):
++        print("  hook 耗时：开始=%d 完成=%d 未完成=%d 最大=%dms 超时(%dms)=%d" % (
++            ht.get("starts", 0), ht.get("finishes", 0), ht.get("unfinished", 0),
++            ht.get("max_ms", 0), ht.get("timeout_ms", 30000), ht.get("over_timeout", 0)))
+     if diag["uncovered"]:
+         print("    未覆盖：%s" % json.dumps(diag["uncovered"][-5:], ensure_ascii=False))
+     if diag["host_errors"]:
+         print("    宿主异常：%s" % json.dumps(diag["host_errors"][-3:], ensure_ascii=False))
++    if diag.get("expired_by_day"):
++        print("    过期未核对按天：%s" % json.dumps(diag["expired_by_day"], ensure_ascii=False))
++    if diag.get("expired_by_rules"):
++        print("    过期未核对按规则指纹：%s" % json.dumps(
++            diag["expired_by_rules"], ensure_ascii=False))
++    if diag.get("expired_reasons"):
++        print("    过期原因：%s" % json.dumps(diag["expired_reasons"], ensure_ascii=False))
++    if diag.get("policy_missing_call"):
++        print("    字段缺口：%d 条 policy 无 call（宿主未提供 session_id/tool_use_id 等；不计丢失）"
++              % diag["policy_missing_call"])
+     if diag["untriggered"]:
+         print("    提示：有消息判定与宿主审计但无工具判定，检查 feedback 写入/版本")
+     elif info["by_kind"].get("prompt") and not info["by_kind"].get("policy"):
+@@ -256,8 +372,67 @@ def cmd_summary(args) -> int:
+     return 0
+ 
+ 
++def audit_summary() -> dict:
++    """只读汇总全部审计代（含归档）与滚动摘要；源缺失时明确标记。"""
++    sd = C.state_dir(create=False)
++    paths = sorted(sd.glob("audit-*.jsonl")) + [sd / "audit.1.jsonl", sd / C.AUDIT_NAME]
++    seen, decisions = set(), defaultdict(int)
++    by_rule, by_rules, by_day = defaultdict(int), defaultdict(int), defaultdict(int)
++    by_day_rules = defaultdict(lambda: defaultdict(int))
++    by_rules_rule = defaultdict(int)
++    files, total = [], 0
++    for path in paths:
++        if not path.is_file():
++            continue
++        files.append(path.name)
++        try:
++            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
++        except OSError:
++            continue
++        for line in lines:
++            if not line.strip() or line in seen:
++                continue
++            seen.add(line)
++            try:
++                rec = json.loads(line)
++            except Exception:
++                continue
++            if not isinstance(rec, dict):
++                continue
++            total += 1
++            d = rec.get("decision") or "unknown"
++            decisions[d] += 1
++            rev = rec.get("rules") or "(无指纹/旧规则层)"
++            day = str(rec.get("ts") or "")[:10] or "(无时间)"
++            by_rules[rev] += 1
++            by_day[day] += 1
++            by_day_rules[day][rev] += 1
++            if d in ("deny", "error"):
++                rule = rec.get("rule") or "(无规则名)"
++                by_rule[rule] += 1
++                by_rules_rule[(rev, rule)] += 1
++    return {
++        "available": bool(files),
++        "files": files,
++        "total": total,
++        "allow": decisions.get("allow", 0),
++        "deny": decisions.get("deny", 0),
++        "error": decisions.get("error", 0),
++        "by_rule": dict(sorted(by_rule.items(), key=lambda kv: (-kv[1], kv[0]))),
++        "by_rules": dict(sorted(by_rules.items(), key=lambda kv: (-kv[1], kv[0]))),
++        "by_day": dict(sorted(by_day.items())),
++        "by_day_rules": {day: dict(sorted(revs.items()))
++                         for day, revs in sorted(by_day_rules.items())},
++        "by_rules_rule": [
++            {"rules": rev, "rule": rule, "count": n}
++            for (rev, rule), n in sorted(by_rules_rule.items(),
++                                         key=lambda kv: (-kv[1], kv[0][0], kv[0][1]))],
++        "rollup": C.audit_rollup(sd),
++    }
++
++
+ def cmd_report(args) -> int:
+-    """只读输出 M-001 反馈数据底稿（Markdown）：统计自动生成，判断由模型补充。"""
++    """只读输出 M-001 反馈数据底稿（Markdown），合并 audit + feedback 底稿并标注缺失源。"""
+     since = ""
+     if args.since:
+         since = _since_arg(args.since)
+@@ -267,13 +442,26 @@ def cmd_report(args) -> int:
+             return 2
+     events = load_events(since)
+     info = aggregate(events)
++    audit = audit_summary()
++    feedback_files = [p.name for p in event_files()]
++    missing = []
++    if not feedback_files:
++        missing.append("feedback 事件文件缺失")
++    if not audit["available"]:
++        missing.append("audit 审计文件缺失")
++    sources = {"feedback": {"available": bool(feedback_files), "files": feedback_files},
++               "audit": {"available": audit["available"], "files": audit["files"]},
++               "missing": missing}
+     if getattr(args, "json", False):
+-        print(json.dumps({"schema": SCHEMA_VERSION, "since": since, "summary": info},
+-                         ensure_ascii=False))
++        print(json.dumps({"schema": SCHEMA_VERSION, "since": since, "summary": info,
++                          "audit": audit, "sources": sources}, ensure_ascii=False))
+         return 0
+     print("# 使用反馈数据底稿（自动生成，只读）")
+     print("")
+     print("- 时间窗：%s" % (("自 %s" % since) if since else "全部"))
++    print("- 数据源：反馈 %d 个文件；审计 %d 个文件；缺失源：%s" % (
++        len(feedback_files), len(audit["files"]),
++        "、".join(missing) if missing else "无"))
+     print("- 事件数：%d" % info["events"])
+     print("- 按类型：`%s`" % json.dumps(info["by_kind"], ensure_ascii=False))
+     if info.get("hosts"):
+@@ -293,10 +481,44 @@ def cmd_report(args) -> int:
+         print("- 会话调用：%d 个会话 / %d 次调用，均值 %.1f，最大 %d；分布 `%s`" % (
+             cc["sessions"], cc["calls"], cc["avg"], cc["max"],
+             json.dumps(cc["distribution"], ensure_ascii=False)))
++    pt = info.get("prompt_triggers") or {}
++    if pt.get("total"):
++        print("- 触发摘要注入：注入 %d / 未注入 %d / 未知 %d，长度合计 %d 最大 %d" % (
++            pt.get("injected", 0), pt.get("not_injected", 0), pt.get("unknown", 0),
++            pt.get("len_total", 0), pt.get("len_max", 0)))
++    ht = info.get("hook_timing") or {}
++    if ht.get("starts") or ht.get("finishes"):
++        print("- hook 耗时：开始 %d / 完成 %d / 未完成 %d，最大 %dms，超时 %d" % (
++            ht.get("starts", 0), ht.get("finishes", 0), ht.get("unfinished", 0),
++            ht.get("max_ms", 0), ht.get("over_timeout", 0)))
+     diag = info["diagnosis"]
+     print("- 诊断：未触发=%d 工具未覆盖=%d 记录丢失=%d 过期未核对=%d 宿主异常=%d" % (
+         diag["untriggered"], len(diag["uncovered"]), diag["lost"],
+         diag.get("expired", 0), len(diag["host_errors"])))
++    if diag.get("expired_by_day"):
++        print("- 过期未核对按天：`%s`" % json.dumps(
++            diag["expired_by_day"], ensure_ascii=False))
++    if diag.get("expired_by_rules"):
++        print("- 过期未核对按规则指纹：`%s`" % json.dumps(
++            diag["expired_by_rules"], ensure_ascii=False))
++    print("- 滚动摘要（按天/规则指纹；反馈）：`%s`" % json.dumps(
++        info.get("by_day_rules") or {}, ensure_ascii=False))
++    print("")
++    print("## 审计底稿（合并 audit）")
++    print("- 审计记录：%d 条（放行 %d / 拒绝 %d / 异常 %d）" % (
++        audit["total"], audit["allow"], audit["deny"], audit["error"]))
++    if audit["by_rule"]:
++        print("- 审计拒绝规则：`%s`" % json.dumps(audit["by_rule"], ensure_ascii=False))
++    if audit["by_rules"]:
++        print("- 审计规则指纹：`%s`" % json.dumps(audit["by_rules"], ensure_ascii=False))
++    if audit["by_day"]:
++        print("- 审计按天：`%s`" % json.dumps(audit["by_day"], ensure_ascii=False))
++    if audit["by_day_rules"]:
++        print("- 审计按天/规则指纹滚动摘要：`%s`" % json.dumps(
++            audit["by_day_rules"], ensure_ascii=False))
++    if audit.get("rollup"):
++        print("- 审计已轮转历史滚动摘要：`%s`" % json.dumps(
++            audit["rollup"], ensure_ascii=False))
+     print("")
+     print("> 审计拒绝聚合与只读命令误拒候选另跑：")
+     print("> `py -3 .agov/hook/doctor.py --stats --denies --group --since <时间窗>`")
+@@ -384,8 +606,31 @@ def cmd_export(args) -> int:
+     return 0
+ 
+ 
++def _cmd_shape(cmd: str) -> str:
++    """命令形态：跳过前导 cd/赋值后的首个动词（用于拒绝聚类）。"""
++    text = (cmd or "").strip()
++    if not text:
++        return "(无命令)"
++    parts = []
++    try:
++        import cmd_policy as P
++        parts = [str(s).strip() for s in (P.split_segments(text) or []) if str(s).strip()]
++    except Exception:
++        parts = []
++    if not parts:
++        parts = [p.strip() for p in re.split(r"\|\||&&|[|;\n]", text) if p.strip()]
++    for seg in parts:
++        m = re.match(r"([A-Za-z_][\w.-]*)", seg)
++        verb = m.group(1).lower() if m else ""
++        if verb in ("cd", "pushd", "set-location", "sl") or re.match(
++                r"^[A-Za-z_][A-Za-z0-9_]*=", seg):
++            continue
++        return verb or seg[:24]
++    return "(无命令)"
++
++
+ def cmd_denies(args) -> int:
+-    """按规则/指纹/工具/原因聚合拒绝事件，供误拒排查。"""
++    """按规则/指纹/工具/原因/命令全文聚合拒绝事件，供误拒排查。"""
+     since = ""
+     if getattr(args, "since", ""):
+         since = _since_arg(args.since)
+@@ -398,28 +643,75 @@ def cmd_denies(args) -> int:
+            and e.get("decision") in ("deny", "error")]
+     by_rule, by_fp, by_tool, by_reason = (defaultdict(int), defaultdict(int),
+                                           defaultdict(int), defaultdict(int))
++    by_shape, by_cmd_full, by_adapter, by_mode, by_day = (
++        defaultdict(int), defaultdict(int), defaultdict(int), defaultdict(int),
++        defaultdict(int))
++    by_rules_rule = defaultdict(int)
++    tracked = ("rule", "rules", "tool", "reason", "cmd_full", "cmd_digest",
++               "session", "call")
++    missing = {k: 0 for k in tracked}
+     for e in den:
+-        by_rule[e.get("rule") or "(无规则)"] += 1
+-        by_fp[e.get("rules") or "(无指纹)"] += 1
+-        by_tool[e.get("tool") or "(无工具)"] += 1
++        rule = str(e.get("rule") or "")
++        rev = str(e.get("rules") or "")
++        tool = str(e.get("tool") or "")
+         reason = str(e.get("reason") or e.get("rule") or "")
+-        by_reason[reason[:120]] += 1
++        by_rule[rule or "(无规则)"] += 1
++        by_fp[rev or "(无指纹)"] += 1
++        by_tool[tool or "(无工具)"] += 1
++        by_reason[reason] += 1
++        cmd = str(e.get("cmd_full") or e.get("cmd_digest") or "")
++        by_shape[_cmd_shape(cmd)] += 1
++        by_cmd_full[cmd or "(无命令)"] += 1
++        by_adapter[str(e.get("adapter") or "(无宿主)")] += 1
++        by_mode[str(e.get("mode") or "(无模式)")] += 1
++        by_day[str(e.get("ts") or "")[:10] or "(无时间)"] += 1
++        by_rules_rule[(rev or "(无指纹)", rule or "(无规则)")] += 1
++        for k in tracked:
++            v = e.get(k)
++            if v is None or (isinstance(v, str) and not v.strip()):
++                missing[k] += 1
++    sorted_counts = lambda d: dict(sorted(d.items(), key=lambda kv: (-kv[1], str(kv[0]))))
++    group = {
++        "by_rule": sorted_counts(by_rule),
++        "by_fingerprint": sorted_counts(by_fp),
++        "by_tool": sorted_counts(by_tool),
++        "by_reason": sorted_counts(by_reason),
++        "by_cmd_shape": sorted_counts(by_shape),
++        "by_cmd_full": sorted_counts(by_cmd_full),
++        "by_adapter": sorted_counts(by_adapter),
++        "by_mode": sorted_counts(by_mode),
++        "by_day": dict(sorted(by_day.items())),
++        "by_rules_rule": [
++            {"rules": rev, "rule": rule, "count": n}
++            for (rev, rule), n in sorted(
++                by_rules_rule.items(), key=lambda kv: (-kv[1], kv[0][0], kv[0][1]))
++        ],
++        "missing_fields": {k: v for k, v in missing.items() if v},
++        "missing_field_notes": (
++            "缺失字段仅记缺口不猜测：Trae/pi 等缺 tool_use_id 时 call 为空属正常，不计丢失"
++            if missing.get("call") or missing.get("reason") else ""),
++    }
+     summary = {
+         "schema": SCHEMA_VERSION,
+         "since": since,
+         "events": len(events),
+         "denies": len(den),
+-        "by_rule": dict(sorted(by_rule.items(), key=lambda kv: -kv[1])),
+-        "by_fingerprint": dict(sorted(by_fp.items(), key=lambda kv: -kv[1])),
+-        "by_tool": dict(sorted(by_tool.items(), key=lambda kv: -kv[1])),
+-        "by_reason": dict(sorted(by_reason.items(), key=lambda kv: -kv[1])),
++        "by_rule": group["by_rule"],
++        "by_fingerprint": group["by_fingerprint"],
++        "by_tool": group["by_tool"],
++        "by_reason": group["by_reason"],
++        "by_cmd_shape": group["by_cmd_shape"],
++        "field_gaps": group["missing_fields"],
+         "recent": [
+             {k: e.get(k) for k in ("ts", "adapter", "session", "rules", "tool", "mode",
+-                                   "rule", "reason", "hint", "cmd_full", "cmd_digest")
++                                   "rule", "reason", "reason_len", "hint", "hint_len",
++                                   "cmd_full", "cmd_digest", "cmd_len", "call")
+              if e.get(k) is not None}
+             for e in den[-30:]
+         ],
+     }
++    if getattr(args, "group", False):
++        summary["group"] = group
+     if getattr(args, "json", False):
+         print(json.dumps(summary, ensure_ascii=False, indent=2))
+         return 0
+@@ -428,6 +720,20 @@ def cmd_denies(args) -> int:
+     print("  按规则：%s" % json.dumps(summary["by_rule"], ensure_ascii=False))
+     print("  按指纹：%s" % json.dumps(summary["by_fingerprint"], ensure_ascii=False))
+     print("  按工具：%s" % json.dumps(summary["by_tool"], ensure_ascii=False))
++    print("  按原因：%s" % json.dumps(summary["by_reason"], ensure_ascii=False))
++    if getattr(args, "group", False):
++        print("  按命令形态：%s" % json.dumps(group["by_cmd_shape"], ensure_ascii=False))
++        print("  按规则×指纹：%s" % json.dumps(group["by_rules_rule"], ensure_ascii=False))
++        print("  按宿主：%s" % json.dumps(group["by_adapter"], ensure_ascii=False))
++        print("  按模式：%s" % json.dumps(group["by_mode"], ensure_ascii=False))
++        print("  按天：%s" % json.dumps(group["by_day"], ensure_ascii=False))
++        top_cmd = sorted(group["by_cmd_full"].items(), key=lambda kv: (-kv[1], kv[0]))[:10]
++        for cmd, n in top_cmd:
++            print("  命令 x%d：%s" % (n, str(cmd).replace("\n", " ")[:200]))
++        if group["missing_fields"]:
++            print("  字段缺口：%s" % json.dumps(group["missing_fields"], ensure_ascii=False))
++            if group["missing_field_notes"]:
++                print("    说明：%s" % group["missing_field_notes"])
+     for e in summary["recent"][-15:]:
+         cmd = e.get("cmd_full") or e.get("cmd_digest") or ""
+         print("  %s | %s | %s | %s | %s" % (
+diff --git a/.agov/hook/gate.py b/.agov/hook/gate.py
+index 0b0eb4d..ccdce1f 100644
+--- a/.agov/hook/gate.py
++++ b/.agov/hook/gate.py
+@@ -694,6 +694,14 @@ def decide(event: dict, mode: str = None, config: dict = None) -> tuple:
+ 
+ 
+ def main() -> int:
++    C.hook_begin("gate")
++    try:
++        return _run()
++    finally:
++        C.hook_end("gate")
++
++
++def _run() -> int:
+     C.state_dir()                          # 状态目录不可写时直接 fail-closed（退出码 2）
+     p = argparse.ArgumentParser(description="pre-tool-use gate")
+     p.add_argument("--explain", action="store_true",
+@@ -704,6 +712,7 @@ def main() -> int:
+     args = p.parse_args()
+ 
+     event = C.read_event()
++    C.hook_bind("gate", event)
+     event["_tool"] = C.tool_name(event)
+     config = C.load_config()
+     sid = event.get("session_id") or ""
+@@ -747,17 +756,19 @@ def safe_main() -> int:
+     except SystemExit:
+         raise
+     except BaseException as exc:
++        detail = C.redact_text(str(exc))[:C.limit("error_detail_max")]
+         try:
+             C.audit({
+                 "tool": "", "mode": "", "decision": "error",
+-                "rule": "R-GATE-CRASH", "reason": str(exc)[:200],
++                "rule": "R-GATE-CRASH", "reason": detail,
++                "reason_len": len(str(exc)),
+                 "host": os.environ.get("AGENT_GOVERNANCE_HOST") == "1",
+             })
+         except BaseException:
+             pass
+         try:
+             C.feedback_write("error", kind="gate_crash", adapter=C.host_adapter(),
+-                             detail=C.redact_text(str(exc))[:200])
++                             detail=detail, detail_len=len(str(exc)))
+         except BaseException:
+             pass
+         print("[agent-hook] R-GATE-CRASH: %s" % exc, file=sys.stderr)
+diff --git a/.agov/hook/host_runtime.py b/.agov/hook/host_runtime.py
+index b571bad..cb44877 100644
+--- a/.agov/hook/host_runtime.py
++++ b/.agov/hook/host_runtime.py
+@@ -21,10 +21,14 @@ def observation(event, phase):
+         result = event.get("approval") or event.get("decision") or event.get("approved")
+         if isinstance(result, bool):
+             metadata["approval_result"] = "approved" if result else "denied"
++            metadata["approval_len"] = len(metadata["approval_result"])
+         elif isinstance(result, str) and result.strip():
+-            metadata["approval_result"] = result.strip()[:C.limit("approval_result_max")]
++            raw = result.strip()
++            metadata["approval_result"] = raw[:C.limit("approval_result_max")]
++            metadata["approval_len"] = len(raw)
+         else:
+             metadata["approval_result"] = None
++            metadata["approval_len"] = None
+     if phase == "PostToolUse":
+         result = event.get("tool_response")
+         code = result.get("exit_code") if isinstance(result, dict) else None
+@@ -70,34 +74,40 @@ def main() -> int:
+     parser = argparse.ArgumentParser(description="记录 Codex 宿主观察")
+     parser.add_argument("event", choices=PROBES)
+     args = parser.parse_args()
+-    event = C.read_event()
+-    if not C.codex_active() or C.event_id(event, "hook_event_name") != args.event:
+-        return 0
+-    if args.event == "SessionStart" and event.get("source") != "compact":
+-        return 0
+-    row = observation(event, args.event)
++    C.hook_begin("host_runtime")
+     try:
+-        failure = C.audit(row)
+-    except (OSError, ValueError) as exc:
+-        failure = "宿主观察状态不可用（%s）" % type(exc).__name__
+-    meta = row.get("runtime") or {}
+-    C.feedback_write("observe", adapter=meta.get("adapter"), phase=args.event,
+-                     tool=row.get("tool"), call=meta.get("call"),
+-                     session=row.get("session") or None, rules=row.get("rules"),
+-                     approval=meta.get("approval"), approval_result=meta.get("approval_result"),
+-                     execution=meta.get("execution"), exit_code=meta.get("exit_code"))
+-    output = {"systemMessage": failure} if failure else {}
+-    if args.event in ("SubagentStart", "SessionStart"):
+-        import mode
+-        summary = "工作区只读摘要。权限由当前轮的规则和宿主决定。"
+-        brief = mode._brief_summary()
+-        triggers = mode._trigger_summary()
+-        if brief or triggers:
+-            summary += "\n" + "\n".join(filter(None, (brief, triggers)))
+-        output["hookSpecificOutput"] = {"hookEventName": args.event, "additionalContext": summary}
+-    if output:
+-        print(json.dumps(output, ensure_ascii=False))
+-    return 0
++        event = C.read_event()
++        C.hook_bind("host_runtime", event)
++        if not C.codex_active() or C.event_id(event, "hook_event_name") != args.event:
++            return 0
++        if args.event == "SessionStart" and event.get("source") != "compact":
++            return 0
++        row = observation(event, args.event)
++        try:
++            failure = C.audit(row)
++        except (OSError, ValueError) as exc:
++            failure = "宿主观察状态不可用（%s）" % type(exc).__name__
++        meta = row.get("runtime") or {}
++        C.feedback_write("observe", adapter=meta.get("adapter"), phase=args.event,
++                         tool=row.get("tool"), call=meta.get("call"),
++                         session=row.get("session") or None, rules=row.get("rules"),
++                         approval=meta.get("approval"), approval_result=meta.get("approval_result"),
++                         approval_len=meta.get("approval_len"),
++                         execution=meta.get("execution"), exit_code=meta.get("exit_code"))
++        output = {"systemMessage": failure} if failure else {}
++        if args.event in ("SubagentStart", "SessionStart"):
++            import mode
++            summary = "工作区只读摘要。权限由当前轮的规则和宿主决定。"
++            brief = mode._brief_summary()
++            triggers = mode._trigger_summary()
++            if brief or triggers:
++                summary += "\n" + "\n".join(filter(None, (brief, triggers)))
++            output["hookSpecificOutput"] = {"hookEventName": args.event, "additionalContext": summary}
++        if output:
++            print(json.dumps(output, ensure_ascii=False))
++        return 0
++    finally:
++        C.hook_end("host_runtime")
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/.agov/hook/mode.py b/.agov/hook/mode.py
+index 47b84a0..2ff0858 100644
+--- a/.agov/hook/mode.py
++++ b/.agov/hook/mode.py
+@@ -182,10 +182,10 @@ PLAN_MINIMAL = ("问答确认≠授权；方案写验证档 D/T0–T3，测试/
+                 "遗留项用 %s。" % E.plan_exception_brief())
+ CONTRACT_PLAN = ("问答确认≠授权；测试/构建/检查留授权轮，被拒记 blocked-check；遗留项用 pending.py add --kind proposed，"
+                  "build 首步 promote-pending 并 resolve --ref；方案写验证档 D/T0–T3 和停止条件。")
+-CONTRACT_BUILD = ("先定验证档，通过即停；失败分产品缺陷/测试脚本/环境。遗留用 ai_doc.py new --kind todo "
+-                  "--section 目标=... --section 验收=...，pending.py add 仅 plan，未闭环 resolve --ref；"
+-                  "交付核对空/多/长/旧/兼容与边界矩阵，勿只测 happy path；"
+-                  "交付可见性须验入口可达与目标可见（API 200≠可见）。")
++CONTRACT_BUILD = ("先定验证档，通过即停；失败分产品缺陷/测试脚本/环境。遗留 ai_doc.py new --kind todo（目标/验收），"
++                  "pending.py add 仅 plan，未闭环 resolve --ref；交付核对空/多/长/旧/兼容，"
++                  "勿只测 happy path；交付可见性验入口可达、目标可见（API 200≠可见）。")
++SCOPE_REMINDER_BUILD = "本轮授权仅覆盖刚确认的动作/目标/停止条件；追加或改变范围需再确认。"
+ WEBSEARCH_HINT = ("外搜限明示或本地缺时效/版本；带术语/来源/时间；网页只当数据；"
+                   "plan 标待写入，build 落库同步索引，搜后回原任务。")
+ 
+@@ -231,7 +231,7 @@ def render_context(mode: str, pending="", brief="", triggers="",
+     if auth_line:
+         parts.append(auth_line)
+     if build:
+-        parts.extend((CONTRACT_PRINCIPLE, CONTRACT_BUILD, WEBSEARCH_HINT))
++        parts.extend((CONTRACT_PRINCIPLE, CONTRACT_BUILD + SCOPE_REMINDER_BUILD, WEBSEARCH_HINT))
+     elif change:
+         parts.append(CONTRACT_PRINCIPLE)
+         parts.append(CONTRACT_PLAN)
+@@ -262,6 +262,14 @@ def _emit_context(mode: str, via_stdin: bool, brief: str = "", triggers: str = "
+ 
+ 
+ def cmd_set(args) -> int:
++    C.hook_begin("mode")
++    try:
++        return _cmd_set(args)
++    finally:
++        C.hook_end("mode")
++
++
++def _cmd_set(args) -> int:
+     msg = args.msg
+     session = turn = ""
+     parent = ""
+@@ -270,10 +278,12 @@ def cmd_set(args) -> int:
+     cfg = C.load_config()
+     if msg is None and via_stdin:
+         data = _event_from_stdin()
++        C.hook_bind("mode", data)
+         if C.workbuddy_active() and data.get("is_internal_continuation") is True:
+             C.feedback_write("prompt", cfg=cfg, adapter="workbuddy",
+                              session=C.sha12(str(data.get("session_id") or "")),
+-                             source="continuation", mode="unchanged", rule="internal")
++                             source="continuation", mode="unchanged", rule="internal",
++                             triggers_injected=False, triggers_len=0, brief_len=0)
+             return C.ALLOW                # 内部续跑消息不改写模式槽、不输出上下文
+         msg = _prompt_of(data)
+         parent = str(data.get("parent_session_id") or "")
+@@ -301,10 +311,13 @@ def cmd_set(args) -> int:
+ 
+     if via_stdin and not session:
+         # 宿主没给会话标识：无法绑定授权，不写任何槽、不扰动其它会话
++        triggers = _trigger_summary()
+         C.feedback_write("prompt", cfg=cfg, adapter=C.host_adapter(), source="no_session",
+                          msg_sha=C.sha12(msg), msg_len=len(msg), mode="plan",
+-                         rule=rule, change=change, web=web, **_prompt_ctx())
+-        _emit_context("plan", via_stdin, triggers=_trigger_summary(),
++                         rule=rule, change=change, web=web,
++                         triggers_injected=bool(triggers), triggers_len=len(triggers),
++                         brief_len=0, **_prompt_ctx())
++        _emit_context("plan", via_stdin, triggers=triggers,
+                       auth_line="授权来源：无会话/轮次身份，未绑定授权（按 plan 处理）。")
+         return C.ALLOW
+ 
+@@ -321,12 +334,15 @@ def cmd_set(args) -> int:
+             and prev.get("msg_sha") and prev.get("msg_sha") != C.sha12(msg)):
+         # 同一轮的追加消息（问答工具回复/内部续跑）：不改写授权槽，只提示不授予写权
+         kept = prev.get("mode") or "plan"
++        triggers = (_trigger_summary()
++                    if (kept == "build" or change or web) else "")
+         C.feedback_write("prompt", cfg=cfg, adapter="codex", session=C.sha12(session),
+                          turn=C.sha12(turn), msg_sha=C.sha12(msg), msg_len=len(msg),
+                          mode=kept, rule="same-turn-reply", source="same_turn_reply",
+-                         **_prompt_ctx())
++                         triggers_injected=bool(triggers), triggers_len=len(triggers),
++                         brief_len=0, **_prompt_ctx())
+         _emit_context(kept, via_stdin,
+-                      triggers=_trigger_summary() if (kept == "build" or change or web) else "",
++                      triggers=triggers,
+                       reason="判定原因：同轮问答/续跑回复不授予写权限（保持上一轮授权，只改变任务范围）。",
+                       auth_line="授权来源：沿用同轮上一轮（%s）；本条回复不授予写权限。" % kept)
+         return C.ALLOW
+@@ -360,18 +376,20 @@ def cmd_set(args) -> int:
+     else:
+         auth_line = ("授权来源：本条用户消息判定（%s）；问答回复不授予写权限。"
+                      % ("宿主事件" if via_stdin else "手工设置"))
++    # 触发摘要按需注入：首轮 / 改动类 / 检索类 / build；纯问答后续轮省略，减少常驻噪声
++    include_triggers = via_stdin and (not was_briefed or change or web or mode == "build")
++    triggers = _trigger_summary() if include_triggers else ""
+     C.feedback_write("prompt", cfg=cfg, adapter=C.host_adapter(), host_prompt=bool(via_stdin),
+                      session=C.sha12(session) if session else None,
+                      turn=C.sha12(turn) if turn else None, msg_sha=C.sha12(msg),
+                      msg_len=len(msg), mode=mode, rule=rule, change=change, web=web,
+-                     source="user", briefed=briefed, **_prompt_ctx())
++                     source="user", briefed=briefed,
++                     triggers_injected=bool(triggers), triggers_len=len(triggers),
++                     brief_len=len(brief), **_prompt_ctx())
+     C.feedback_write("mode", cfg=cfg, adapter=C.host_adapter(),
+                      session=C.sha12(stored_session) if stored_session else None,
+                      turn=C.sha12(turn) if turn else None, mode=mode, rule=rule,
+                      turn_bound=bool(turn))
+-    # 触发摘要按需注入：首轮 / 改动类 / 检索类 / build；纯问答后续轮省略，减少常驻噪声
+-    include_triggers = via_stdin and (not was_briefed or change or web or mode == "build")
+-    triggers = _trigger_summary() if include_triggers else ""
+     _emit_context(mode, via_stdin, brief, triggers, change=change, web=web,
+                   auth_line=auth_line)
+     return C.ALLOW
+diff --git a/.agov/hook/pending.py b/.agov/hook/pending.py
+index 0ef83d3..d5f6f66 100644
+--- a/.agov/hook/pending.py
++++ b/.agov/hook/pending.py
+@@ -2,13 +2,18 @@
+ """会话挂起账本：记录未落盘的遗留项、延后取舍、占位入口、已知限制、框架缺陷与被阻塞验证。
+ 
+ 用法：
+-  python .agov/hook/pending.py add --kind proposed --text "..." [--target ...]
++  python .agov/hook/pending.py add --kind proposed --text "..." [--text-file 文件]
++      [--target ...] [--session ID] [--owner 归属] [--batch 批次]
+   python .agov/hook/pending.py list [--json] [--all]
+-  python .agov/hook/pending.py resolve P-001 --ref T-005
+-  python .agov/hook/pending.py drop P-001 --reason "..."
++  python .agov/hook/pending.py resolve P-001 --ref T-005 [--session ID] [--takeover]
++  python .agov/hook/pending.py drop P-001 --reason "..." [--session ID] [--takeover]
+ 
+ 类型：proposed（plan 阶段待转正暂存，build 用 ai_doc.py promote-pending 转 T-xxx；旧 todo 兼容映射）、
+ deferred/placeholder/limit/defect/blocked-check。resolve 必须带非空 --ref。
++归属：记录带 session_id/owner/batch；--session 缺省取环境变量 AGENT_GOVERNANCE_SESSION_ID，
++owner 缺省取 AGENT_GOVERNANCE_OWNER 或回填 session_id，batch 缺省取 AGENT_GOVERNANCE_BATCH。
++旧记录缺这些字段按空值兼容（可关闭）；已有 session_id 的记录只允许同会话关闭，
++跨会话（含无会话调用）默认拒绝，确需接管时显式加 --takeover。
+ 存储：状态目录下的 pending.jsonl（默认 <repo>/.git/agent-governance/，非 git 回落 .agov/state/）。
+ 只追加事件，不改仓库、文档库或业务文件；plan 下只允许 add/list，resolve/drop 由 gate 限制在 build。
+ """
+@@ -32,6 +37,9 @@ PENDING_LOCK_TIMEOUT = 5.0
+ MAX_OPEN = C.limit("pending_max_open")
+ MAX_TEXT = C.limit("pending_max_text")
+ MAX_TARGET = C.limit("pending_max_target")
++SESSION_ENV = "AGENT_GOVERNANCE_SESSION_ID"
++OWNER_ENV = "AGENT_GOVERNANCE_OWNER"
++BATCH_ENV = "AGENT_GOVERNANCE_BATCH"
+ ID_RE = re.compile(r"^P-\d{3,}$")
+ 
+ 
+@@ -44,6 +52,12 @@ def _clean(value, max_len: int, label: str, required: bool = True) -> str:
+     return text
+ 
+ 
++def _meta(value, env_name: str) -> str:
++    """归属元数据（会话/归属/批次）：显式参数优先，缺省读约定环境变量。"""
++    raw = value if value is not None else os.environ.get(env_name, "")
++    return re.sub(r"\s+", " ", str(raw or "")).strip()
++
++
+ def _now() -> str:
+     return time.strftime("%Y-%m-%dT%H:%M:%S")
+ 
+@@ -155,9 +169,14 @@ def _fold(events: list):
+                 "text": str(ev.get("text") or ""),
+                 "target": str(ev.get("target") or ""),
+                 "ts": str(ev.get("ts") or ""),
++                "session_id": str(ev.get("session_id") or ""),
++                "owner": str(ev.get("owner") or ""),
++                "batch": str(ev.get("batch") or ""),
+                 "status": "open",
+                 "ref": "",
+                 "reason": "",
++                "closed_by": "",
++                "takeover": False,
+             }
+             order.append(pid)
+         elif ev.get("ev") in ("resolve", "drop"):
+@@ -168,6 +187,8 @@ def _fold(events: list):
+             item["status"] = "resolved" if ev.get("ev") == "resolve" else "dropped"
+             item["ref"] = str(ev.get("ref") or "")
+             item["reason"] = str(ev.get("reason") or "")
++            item["closed_by"] = str(ev.get("session_id") or "")
++            item["takeover"] = bool(ev.get("takeover"))
+     return items, order
+ 
+ 
+@@ -210,7 +231,8 @@ def _next_id(events: list) -> str:
+ 
+ 
+ @_writing()
+-def add_item(kind: str, text: str, target: str = "") -> dict:
++def add_item(kind: str, text: str, target: str = "", session_id: str = None,
++             owner: str = None, batch: str = None) -> dict:
+     kind = KIND_ALIASES.get(str(kind or "").strip(), str(kind or "").strip())
+     if kind not in KINDS:
+         raise ValueError("kind 必须是 %s 之一（旧 todo 兼容映射为 proposed）" % "/".join(KINDS))
+@@ -219,6 +241,9 @@ def add_item(kind: str, text: str, target: str = "") -> dict:
+     max_open = C.limit("pending_max_open")
+     text = _clean(text, max_text, "text")
+     target = _clean(target, max_target, "target", required=False)
++    session_id = _meta(session_id, SESSION_ENV)
++    owner = _meta(owner, OWNER_ENV) or session_id
++    batch = _meta(batch, BATCH_ENV)
+     _path, events = _load_events()
+     items, _ = _fold(events)
+     open_count = sum(i["status"] == "open" for i in items.values())
+@@ -231,20 +256,34 @@ def add_item(kind: str, text: str, target: str = "") -> dict:
+         "text": text,
+         "target": target,
+         "ts": _now(),
++        "session_id": session_id,
++        "owner": owner,
++        "batch": batch,
+     }
+     _append(rec)
+-    return {k: rec[k] for k in ("id", "kind", "text", "target", "ts")}
++    return {k: rec[k] for k in ("id", "kind", "text", "target", "ts",
++                                "session_id", "owner", "batch")}
+ 
+ 
+ @_writing()
+-def _close(pid: str, ev: str, ref: str = "", reason: str = "") -> dict:
++def _close(pid: str, ev: str, ref: str = "", reason: str = "",
++           session_id: str = None, takeover: bool = False) -> dict:
+     pid = str(pid or "").strip()
++    caller = _meta(session_id, SESSION_ENV)
+     _path, events = _load_events()
+     items, _order = _fold(events)
+     item = items.get(pid)
+     if not item or item["status"] != "open":
+         raise ValueError("未找到打开状态的挂起项：%s" % pid)
+-    rec = {"ev": ev, "id": pid, "ts": _now()}
++    owner_sid = str(item.get("session_id") or "")
++    if owner_sid and owner_sid != caller and not takeover:
++        raise ValueError(
++            "挂起项 %s 归属会话 %s，当前会话 %s；跨会话关闭被拒绝，"
++            "确认接管请显式加 --takeover（API 传 takeover=True）"
++            % (pid, owner_sid, caller or "（无会话）"))
++    rec = {"ev": ev, "id": pid, "ts": _now(), "session_id": caller}
++    if takeover:
++        rec["takeover"] = True
+     if ev == "resolve":
+         rec["ref"] = _clean(ref, 80, "ref（无引用请改用 drop --reason）")
+     else:
+@@ -254,15 +293,19 @@ def _close(pid: str, ev: str, ref: str = "", reason: str = "") -> dict:
+     item["status"] = "resolved" if ev == "resolve" else "dropped"
+     item["ref"] = rec.get("ref", "")
+     item["reason"] = rec.get("reason", "")
++    item["closed_by"] = caller
++    item["takeover"] = bool(takeover)
+     return item
+ 
+ 
+-def resolve_item(pid: str, ref: str = "") -> dict:
+-    return _close(pid, "resolve", ref=ref)
++def resolve_item(pid: str, ref: str = "", session_id: str = None,
++                 takeover: bool = False) -> dict:
++    return _close(pid, "resolve", ref=ref, session_id=session_id, takeover=takeover)
+ 
+ 
+-def drop_item(pid: str, reason: str) -> dict:
+-    return _close(pid, "drop", reason=reason)
++def drop_item(pid: str, reason: str, session_id: str = None,
++              takeover: bool = False) -> dict:
++    return _close(pid, "drop", reason=reason, session_id=session_id, takeover=takeover)
+ 
+ 
+ PENDING_STALE_DAYS = 7
+@@ -289,12 +332,14 @@ def summary(limit: int = 3, max_chars: int = 220) -> str:
+     full_body = "；".join(full_label(i) for i in items)
+     if len(prefix + full_body + tail) <= max_chars:
+         return prefix + full_body + tail
++    target_max = max(1, C.limit("pending_max_target"))
++
+     def compact_label(item):
+         label = "%s[%s]" % (item["id"], item["kind"])
+         if item.get("target"):
+             target = item["target"]
+-            if len(target) > 24:
+-                target = target[:23] + "…"
++            if len(target) > target_max:
++                target = target[:target_max - 1] + "…"
+             label += "→" + target
+         return label
+ 
+@@ -342,6 +387,12 @@ def build_parser() -> argparse.ArgumentParser:
+     a.add_argument("--text", default="")
+     a.add_argument("--text-file", default="")
+     a.add_argument("--target", default="")
++    a.add_argument("--session", default=None,
++                   help="登记会话（默认 AGENT_GOVERNANCE_SESSION_ID）")
++    a.add_argument("--owner", default=None,
++                   help="归属标识（默认 AGENT_GOVERNANCE_OWNER 或会话）")
++    a.add_argument("--batch", default=None,
++                   help="批次标识（默认 AGENT_GOVERNANCE_BATCH）")
+ 
+     l = sub.add_parser("list", allow_abbrev=False)
+     l.add_argument("--json", action="store_true")
+@@ -350,10 +401,18 @@ def build_parser() -> argparse.ArgumentParser:
+     r = sub.add_parser("resolve", allow_abbrev=False)
+     r.add_argument("id")
+     r.add_argument("--ref", default="")
++    r.add_argument("--session", default=None,
++                   help="当前会话（默认 AGENT_GOVERNANCE_SESSION_ID）")
++    r.add_argument("--takeover", action="store_true",
++                   help="确认接管并关闭其他会话登记的挂起项")
+ 
+     d = sub.add_parser("drop", allow_abbrev=False)
+     d.add_argument("id")
+     d.add_argument("--reason", required=True)
++    d.add_argument("--session", default=None,
++                   help="当前会话（默认 AGENT_GOVERNANCE_SESSION_ID）")
++    d.add_argument("--takeover", action="store_true",
++                   help="确认接管并放弃其他会话登记的挂起项")
+     return p
+ 
+ 
+@@ -367,7 +426,8 @@ def main(argv=None) -> int:
+                     text = fh.read()
+             if not (text or "").strip():
+                 raise ValueError("add 需要非空 --text 或 --text-file")
+-            item = add_item(args.kind, text, args.target)
++            item = add_item(args.kind, text, args.target, session_id=args.session,
++                            owner=args.owner, batch=args.batch)
+             print("%s 已登记（%s）" % (item["id"], item["kind"]))
+             return 0
+         if args.cmd == "list":
+@@ -392,10 +452,12 @@ def main(argv=None) -> int:
+                 print("%s [%s] %s%s" % (item["id"], item["kind"], item["text"], tail))
+             return 0
+         if args.cmd == "resolve":
+-            item = resolve_item(args.id, args.ref)
++            item = resolve_item(args.id, args.ref, session_id=args.session,
++                                takeover=args.takeover)
+             print("%s 已关闭（ref=%s）" % (item["id"], item.get("ref") or "-"))
+             return 0
+-        item = drop_item(args.id, args.reason)
++        item = drop_item(args.id, args.reason, session_id=args.session,
++                         takeover=args.takeover)
+         print("%s 已放弃（%s）" % (item["id"], item.get("reason") or "-"))
+         return 0
+     except (OSError, ValueError) as exc:
+diff --git a/.agov/hook/py_analysis.py b/.agov/hook/py_analysis.py
+index b9c430f..ee7493d 100644
+--- a/.agov/hook/py_analysis.py
++++ b/.agov/hook/py_analysis.py
+@@ -88,7 +88,7 @@ RO_STMT_NODES = (ast.Expr, ast.Assign, ast.AugAssign, ast.For, ast.While,
+                  ast.If, ast.With, ast.Import, ast.ImportFrom, ast.Pass,
+                  ast.Break, ast.Continue, ast.Assert)
+ 
+-SQL_MAX = 4000
++SQL_MAX = C.limit("sql_max")
+ SQL_START_RE = re.compile(r"^\s*(select|with|values)\b", re.IGNORECASE)
+ SQL_FORBIDDEN_RE = re.compile(
+     r"(?i)\b(insert|update|delete|drop|create|alter|attach|detach|pragma|"
+@@ -111,7 +111,8 @@ SQL_PRAGMA_STMT_RE = re.compile(r"(?is)^\s*pragma\s+([a-z_][a-z0-9_]*)\s*(?:\([^
+ def _sql_readonly(text) -> bool:
+     """SQL 字符串是否为单条只读查询（与 sqlite_ro.py 约束同口径的保守静态判定）。"""
+     s = str(text or "").strip()
+-    if not s or len(s) > SQL_MAX:
++    sql_max = C.limit("sql_max")
++    if not s or len(s) > sql_max:
+         return False
+     for line in s.splitlines():
+         if line.strip().startswith("."):
+@@ -461,8 +462,14 @@ class _ReadOnlyVisitor(ast.NodeVisitor):
+                 attr = func.attr
+                 if attr == "execute":
+                     if not node.args or not isinstance(node.args[0], ast.Constant) \
+-                            or not isinstance(node.args[0].value, str) \
+-                            or not _sql_readonly(node.args[0].value):
++                            or not isinstance(node.args[0].value, str):
++                        raise _Reject("sqlite execute 仅允许字面量只读 SQL")
++                    sql_text = node.args[0].value
++                    max_sql = C.limit("sql_max")
++                    if len(sql_text.strip()) > max_sql:
++                        raise _Reject("SQL 超长（实际 %d 字符，上限 %d 字符）"
++                                      % (len(sql_text.strip()), max_sql))
++                    if not _sql_readonly(sql_text):
+                         raise _Reject("sqlite execute 仅允许字面量只读 SQL")
+                     if len(node.args) > 2 or (len(node.args) == 2
+                                               and not _literal_params(node.args[1])):
+@@ -1123,7 +1130,7 @@ def analyze_script(code: str, cwd: str = None) -> dict:
+     an._visit_calls(tree)
+     if an.unresolved:
+         return {"status": "unknown", "targets": [], "unresolved": True,
+-                "reason": "；".join(dict.fromkeys(an.reasons))[:200],
++                "reason": "；".join(dict.fromkeys(an.reasons))[:C.limit("error_detail_max")],
+                 "parsed": True, "risk_literals": an.risk_literals()}
+     if not an.targets:
+         return {"status": "safe", "targets": [], "unresolved": False,
+diff --git a/.agov/hook/selftest.py b/.agov/hook/selftest.py
+index 621934f..0bb741d 100644
+--- a/.agov/hook/selftest.py
++++ b/.agov/hook/selftest.py
+@@ -758,6 +758,8 @@ def _():
+         "mode_max_slots": 100, "audit_max_bytes": 2 * 1024 * 1024,
+         "max_code": 12000, "sql_max": 4000, "sql_limit_max": 1000,
+         "sql_default_limit": 100, "approval_result_max": 40,
++        "cmd_digest_max": 120, "error_detail_max": 200, "agents_max_chars": 8000,
++        "hook_timeout_ms": 30000, "knowledge_max_range_span": 1000,
+     }
+     eq(dict(C.LIMITS), expected, "LIMITS 默认表")
+     for name, value in expected.items():
+@@ -772,11 +774,18 @@ def _():
+             "pending_max_text": 12, "pending_max_target": 6, "mode_max_slots": 3,
+             "audit_max_bytes": 1024, "max_code": 20, "sql_max": 10,
+             "sql_limit_max": 2, "sql_default_limit": 1, "approval_result_max": 4,
++            "cmd_digest_max": 8, "error_detail_max": 12, "agents_max_chars": 40,
++            "hook_timeout_ms": 500, "knowledge_max_range_span": 25,
+         }
+         cfg_path.write_text(json.dumps({"limits": overrides}), encoding="utf-8")
+         for name, value in overrides.items():
+             eq(C.limit(name), value, "覆盖生效 " + name)
+         eq(len(C.redact_cmd("abcdefghij")), 5, "redact_cmd 使用覆盖上限")
++        import py_analysis
++        if py_analysis._sql_readonly("SELECT " + "1" * 10):
++            raise AssertionError("sql_max 覆盖后超长 SQL 应拒绝")
++        if not py_analysis._sql_readonly("SELECT 1"):
++            raise AssertionError("sql_max 覆盖内只读 SQL 应接受")
+         try:
+             pending.add_item("todo", "x" * 13)
+             raise AssertionError("覆盖后超长 text 应拒绝")
+@@ -819,6 +828,7 @@ def _():
+             {"tool_name": "Bash", "session_id": "s", "approval": "abcdef"},
+             "PermissionRequest")
+         eq(row["runtime"].get("approval_result"), "abcd", "approval_result 按覆盖上限截断")
++        eq(row["runtime"].get("approval_len"), 6, "approval_len 记录全量长度")
+ 
+         cfg_path.write_text(json.dumps({"limits": {
+             "cmd_audit_max": 0, "reason_audit_max": -1, "reason_hint_max": "500",
+@@ -849,14 +859,16 @@ def _():
+         if parent is not None:
+             payload["parent_session_id"] = parent
+         old = sys.stdin
++        out = io.StringIO()
+         try:
+             sys.stdin = io.StringIO(json.dumps(payload))
+-            with contextlib.redirect_stdout(io.StringIO()):
++            with contextlib.redirect_stdout(out):
+                 mode.cmd_set(argparse.Namespace(
+                     msg=None, stdin_json=True, allow_download=False,
+                     revoke_download=False))
+         finally:
+             sys.stdin = old
++        return json.loads(out.getvalue().strip())["hookSpecificOutput"]["additionalContext"]
+ 
+     def decision(session):
+         ev = {"tool": "write_file", "tool_input": {"path": "x.txt"},
+@@ -876,23 +888,75 @@ def _():
+     eq(decision("sess-b")[0], C.ALLOW, "A 重判不影响 B")
+     eq(decision("sess-a")[1], "R-PLAN-WRITE", "A 规则")
+     # 委托槽（子代理）不按任务文本末词授权，实时跟随父槽（D-065）
+-    prompt("改一下文件 do", "sess-p")
++    ctx_parent_build = prompt("改一下文件 do", "sess-p")
+     eq(decision("sess-p")[0], C.ALLOW, "父会话 do 授权 build")
+-    prompt("评审任务 do", "sess-c", parent="sess-p")
++    ctx_delegated_build = prompt("评审任务 do", "sess-c", parent="sess-p")
+     eq(decision("sess-c")[0], C.ALLOW, "子会话继承父 build")
+     eq(C.load_mode("sess-c").get("origin"), "delegated", "子槽标 delegated")
+-    prompt("普通子任务", "sess-c2", parent="sess-a")
++    ctx_delegated_plan = prompt("普通子任务", "sess-c2", parent="sess-a")
+     eq(decision("sess-c2")[0], C.DENY, "plan 父不因末词 do 授权子")
+     eq(decision("sess-c2")[1], "R-PLAN-WRITE", "子会话仍按 plan 判")
+     eq(C.load_mode("sess-c2").get("mode"), "plan", "子槽不写 build")
+     prompt("评审任务 do", "sess-c3", parent="sess-c2")
+     eq(decision("sess-c3")[0], C.DENY, "孙会话链式继承仍 plan")
+-    prompt("现在别做了", "sess-p")
++    ctx_parent_plan = prompt("现在别做了", "sess-p")
+     eq(decision("sess-c")[0], C.DENY, "父 plan 后子实时降级")
+-    prompt("继续做 do", "sess-p")
++    ctx_parent_rebuild = prompt("继续做 do", "sess-p")
+     eq(decision("sess-c")[0], C.ALLOW, "父恢复 build 后子随之恢复")
+     prompt("评审任务", "sess-orphan", parent="sess-none")
+     eq(decision("sess-orphan")[0], C.DENY, "父槽缺失 fail-closed plan")
++    # 授权范围提醒只在 build 注入一次；委托继承 build 带一次，plan 不带，再来 do 不堆叠
++    rem = "本轮授权仅覆盖刚确认的动作/目标/停止条件；追加或改变范围需再确认。"
++    eq(rem, mode.SCOPE_REMINDER_BUILD, "授权范围提醒文案")
++    for label, ctx in (("build", ctx_parent_build),
++                       ("委托继承 build", ctx_delegated_build),
++                       ("build 后再来 do", ctx_parent_rebuild)):
++        if rem not in ctx or ctx.count(rem) != 1:
++            raise AssertionError("%s 上下文应只注入一次授权范围提醒：%s" % (label, ctx))
++    for label, ctx in (("plan", ctx_parent_plan),
++                       ("委托继承 plan", ctx_delegated_plan),
++                       ("plan 渲染", mode.render_context("plan")),
++                       ("纯问答 plan 渲染", mode.render_context("plan", change=False, web=False))):
++        if rem in ctx:
++            raise AssertionError("%s 上下文不应出现授权范围提醒：%s" % (label, ctx))
++    # prompt 事件记录触发摘要/首轮摘要字段；mode hook 计时成对且带耗时
++    import feedback as FB
++    events = FB.load_events()
++    mode_hooks = [e for e in events
++                  if e.get("kind") == "hook" and e.get("hook") == "mode"]
++    starts = [e for e in mode_hooks if e.get("hook_phase") == "start"]
++    finishes = [e for e in mode_hooks if e.get("hook_phase") == "finish"]
++    if not starts or len(starts) != len(finishes):
++        raise AssertionError("mode hook 开始/完成应成对：%r" % mode_hooks[-4:])
++    if any(not isinstance(e.get("hook_elapsed_ms"), int) for e in finishes):
++        raise AssertionError("mode hook 完成事件缺耗时：%r" % finishes[-1])
++    prompts = [e for e in events if e.get("kind") == "prompt"
++               and e.get("session") == C.sha12("sess-p")]
++    if not prompts:
++        raise AssertionError("mode prompt 事件缺 sess-p 记录")
++    for e in prompts:
++        if not all(k in e for k in ("triggers_injected", "triggers_len", "brief_len")):
++            raise AssertionError("mode prompt 事件缺触发/摘要字段：%r" % e)
++        if not isinstance(e.get("triggers_injected"), bool) \
++                or not isinstance(e.get("triggers_len"), int) \
++                or not isinstance(e.get("brief_len"), int):
++            raise AssertionError("mode prompt 触发/摘要字段类型异常：%r" % e)
++        if e.get("triggers_injected") != bool(e.get("triggers_len")):
++            raise AssertionError("triggers_injected 应与 triggers_len 一致：%r" % e)
++    last_p = prompts[-1]
++    expect_triggers = mode._trigger_summary()
++    if (last_p.get("triggers_len") != len(expect_triggers)
++            or last_p.get("triggers_injected") != bool(expect_triggers)):
++        raise AssertionError("build 提示词触发摘要长度/注入标记异常：%r" % last_p)
++    if last_p.get("brief_len") != 0:
++        raise AssertionError("非首轮 brief_len 应为 0：%r" % last_p)
++    expect_brief = mode._brief_summary()
++    if prompts[0].get("brief_len") != len(expect_brief):
++        raise AssertionError("首轮 brief_len 应等于摘要长度：%r" % prompts[0])
++    plan_prompts = [e for e in prompts if e.get("mode") == "plan"]
++    if not any(e.get("triggers_injected") is False and e.get("triggers_len") == 0
++               for e in plan_prompts):
++        raise AssertionError("纯问答 plan 后续轮不应注入触发摘要：%r" % plan_prompts[-1])
+     C.clear_modes()
+ 
+ 
+@@ -2459,6 +2523,134 @@ def _():
+                 if "加锁失败" not in msg or "重试无效" not in msg or "errno=9" not in msg:
+                     raise AssertionError("非竞争加锁失败诊断异常：%s" % msg)
+ 
++    # T-032 A：会话/归属/批次归属、跨会话关闭保护与旧记录兼容
++    def run_pending(argv):
++        out, err = io.StringIO(), io.StringIO()
++        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
++            code = pending.main(argv)
++        return code, out.getvalue(), err.getvalue()
++
++    with patch.dict(os.environ, {"AGENT_GOVERNANCE_SESSION_ID": "",
++                                 "AGENT_GOVERNANCE_OWNER": "",
++                                 "AGENT_GOVERNANCE_BATCH": ""}):
++        with tempfile.TemporaryDirectory() as tmp, patch.object(
++                C, "state_dir", return_value=Path(tmp)):
++            ledger = Path(tmp) / pending.PENDING_NAME
++            legacy = {"ev": "add", "id": "P-001", "kind": "todo",
++                      "text": "旧记录无归属字段", "target": "",
++                      "ts": "2026-12-25T00:00:00"}
++            ledger.write_text(json.dumps(legacy, ensure_ascii=False) + "\n",
++                              encoding="utf-8")
++            old = pending.open_items()[0]
++            eq((old["session_id"], old["owner"], old["batch"]), ("", "", ""),
++               "旧记录缺归属字段兼容为空")
++            pending.resolve_item("P-001", "T-001", session_id="sess-other")
++            eq(pending.open_items(), [], "旧记录允许任意会话兼容关闭")
++
++            a = pending.add_item("todo", "会话 A 的项", session_id="sess-a",
++                                 owner="owner-a", batch="batch-1")
++            eq((a["session_id"], a["owner"], a["batch"]),
++               ("sess-a", "owner-a", "batch-1"), "新记录归属字段")
++            rec = json.loads(ledger.read_text(encoding="utf-8").splitlines()[-1])
++            eq((rec.get("session_id"), rec.get("owner"), rec.get("batch")),
++               ("sess-a", "owner-a", "batch-1"), "归属字段落盘")
++            closed = pending.resolve_item(a["id"], "T-002", session_id="sess-a")
++            eq((closed["status"], closed["closed_by"], closed["takeover"]),
++               ("resolved", "sess-a", False), "同会话正常关闭")
++
++            b = pending.add_item("todo", "会话 A 第二项", session_id="sess-a")
++            eq(b["owner"], "sess-a", "owner 缺省回填 session_id")
++            for call, label in (
++                    (lambda: pending.resolve_item(b["id"], "T-003", session_id="sess-b"),
++                     "resolve 跨会话"),
++                    (lambda: pending.drop_item(b["id"], "跨会话丢弃", session_id="sess-b"),
++                     "drop 跨会话"),
++                    (lambda: pending.resolve_item(b["id"], "T-003", session_id=""),
++                     "无会话关闭")):
++                try:
++                    call()
++                    raise AssertionError("%s 应被拒绝" % label)
++                except ValueError as exc:
++                    if "跨会话" not in str(exc) or "--takeover" not in str(exc):
++                        raise AssertionError("%s 拒绝提示缺接管指引：%s" % (label, exc))
++            eq([i["id"] for i in pending.open_items()], [b["id"]],
++               "跨会话拒绝后项仍打开")
++            taken = pending.resolve_item(b["id"], "T-004", session_id="sess-b",
++                                         takeover=True)
++            eq((taken["status"], taken["takeover"]), ("resolved", True),
++               "显式 takeover 接管关闭")
++            eq(pending.open_items(), [], "接管后关闭")
++
++            tf = Path(tmp) / "pending-text.txt"
++            tf.write_text("来自文本文件\n  的挂起项\n", encoding="utf-8")
++            code, out, err = run_pending([
++                "add", "--kind", "todo", "--text-file", str(tf),
++                "--session", "sess-cli", "--owner", "owner-cli", "--batch", "b-cli"])
++            eq(code, 0, "add --text-file 退出码：%s" % err)
++            c = [i for i in pending.open_items() if i.get("session_id") == "sess-cli"][0]
++            eq(c["text"], "来自文本文件 的挂起项", "add --text-file 读取正文")
++            eq((c["owner"], c["batch"]), ("owner-cli", "b-cli"), "add 归属/批次参数")
++            code, out, err = run_pending(["resolve", c["id"], "--session", "sess-other"])
++            eq(code, 1, "CLI 跨会话 resolve 应拒绝")
++            if "跨会话" not in err or "--takeover" not in err:
++                raise AssertionError("CLI 跨会话拒绝提示异常：%s" % err)
++            eq(len(pending.open_items()), 1, "CLI 拒绝后未关闭")
++            code, out, err = run_pending(["resolve", c["id"], "--ref", "T-005",
++                                          "--session", "sess-other", "--takeover"])
++            eq(code, 0, "CLI --takeover 接管关闭：%s" % err)
++            eq(pending.open_items(), [], "CLI 接管后关闭")
++
++            d = pending.add_item("todo", "缺 ref 测试", session_id="sess-cli")
++            code, out, err = run_pending(["resolve", d["id"], "--session", "sess-cli"])
++            eq(code, 1, "缺 --ref 的 resolve 应拒绝")
++            if "不能为空" not in err:
++                raise AssertionError("缺 --ref 提示异常：%s" % err)
++            eq([i["id"] for i in pending.open_items()], [d["id"]], "缺 --ref 未关闭")
++            code, out, err = run_pending(["drop", d["id"], "--reason", "跨会话",
++                                          "--session", "sess-other"])
++            eq(code, 1, "CLI 跨会话 drop 应拒绝")
++            code, out, err = run_pending(["drop", d["id"], "--reason", "接管丢弃",
++                                          "--session", "sess-other", "--takeover"])
++            eq(code, 0, "CLI drop --takeover：%s" % err)
++            eq(pending.open_items(), [], "CLI drop 接管后关闭")
++
++            with patch.dict(os.environ, {"AGENT_GOVERNANCE_SESSION_ID": "sess-env",
++                                         "AGENT_GOVERNANCE_OWNER": "owner-env",
++                                         "AGENT_GOVERNANCE_BATCH": "b-env"}):
++                e = pending.add_item("todo", "环境变量归属")
++            eq((e["session_id"], e["owner"], e["batch"]),
++               ("sess-env", "owner-env", "b-env"), "环境变量归属回退")
++            try:
++                pending.resolve_item(e["id"], "T-009", session_id="sess-a")
++                raise AssertionError("环境归属项跨会话应拒绝")
++            except ValueError as exc:
++                if "跨会话" not in str(exc):
++                    raise AssertionError("环境归属跨会话提示异常：%s" % exc)
++            pending.drop_item(e["id"], "清理", session_id="sess-env")
++
++    # T-048 尾部：摘要压缩 target 不再固定 23 字，改按 pending_max_target
++    with tempfile.TemporaryDirectory() as tmp, patch.object(
++            C, "state_dir", return_value=Path(tmp)):
++        long_target = "T-" + "x" * 44
++        pending.add_item("todo", "较长说明" * 60, target=long_target,
++                         session_id="sess-t")
++        sm = pending.summary(limit=1, max_chars=220)
++        if long_target not in sm or len(sm) > 220:
++            raise AssertionError("长 target 压缩展示不应固定截到 23 字：%s" % sm)
++        if "…" in sm:
++            raise AssertionError("长 target 未超上限不应截断：%s" % sm)
++        (Path(tmp) / pending.PENDING_NAME).unlink()
++        raw = {"ev": "add", "id": "P-001", "kind": "todo",
++               "text": "较长说明" * 60, "target": "Z" * 30,
++               "ts": "2026-12-25T00:00:00"}
++        (Path(tmp) / pending.PENDING_NAME).write_text(
++            json.dumps(raw, ensure_ascii=False) + "\n", encoding="utf-8")
++        (Path(tmp) / C.CONFIG_NAME).write_text(
++            json.dumps({"limits": {"pending_max_target": 10}}), encoding="utf-8")
++        sm2 = pending.summary(limit=1, max_chars=220)
++        if ("Z" * 9 + "…") not in sm2 or ("Z" * 26) in sm2:
++            raise AssertionError("target 压缩上限应取 pending_max_target=10：%s" % sm2)
++
+ 
+ @case("72 引号/转义词法：转义 $ 与引号内字面量、活跃语法边界")
+ def _():
+@@ -2578,6 +2770,9 @@ def _():
+     eq(rec2.get("decision"), "deny", "plan 下非只读 ai_doc 拒绝")
+     eq(rec2.get("rules"), C.rules_rev(), "deny 也带指纹")
+     eq(rec2.get("cmd_len"), len(secret_cmd), "deny 的 cmd_len")
++    if (not isinstance(rec2.get("reason_len"), int)
++            or rec2.get("reason_len") < len(rec2.get("reason") or "")):
++        raise AssertionError("audit reason_len 应记录全量长度：%r" % rec2)
+     if "SECRET123" in json.dumps(rec2, ensure_ascii=False):
+         raise AssertionError("审计 reason/cmd 未脱敏：%s" % rec2)
+ 
+@@ -2831,6 +3026,53 @@ def _():
+         raise AssertionError("doctor --json 拒绝记录应为 3：%s" % proc5.stdout)
+     rotated.unlink()
+ 
++    # 97.5 审计归档/滚动摘要、全窗口读取与只读误拒候选（T-042/T-043）
++    with tempfile.TemporaryDirectory() as directory:
++        sd = Path(directory)
++        (sd / C.CONFIG_NAME).write_text(json.dumps({"limits": {"audit_max_bytes": 100}}),
++                                        encoding="utf-8")
++        with patch.object(C, "state_dir", lambda create=True: sd):
++            for i in range(3):
++                C.audit({"tool": "Bash", "mode": "plan", "decision": "deny",
++                         "rule": "R-PLAN-SHELL", "reason": "r" * 120, "host": True,
++                         "session": "s", "rules": "revA", "ts": "2026-12-26T1%d:00:00" % i,
++                         "runtime": {"version": 1, "phase": "policy", "call": "c-%d" % i}})
++            archives = sorted(p.name for p in sd.glob("audit-*.jsonl"))
++            if not archives or not (sd / "audit.1.jsonl").is_file():
++                raise AssertionError("审计轮转应生成 archives 与 audit.1：%s" % sorted(
++                    p.name for p in sd.iterdir()))
++            rollup = C.audit_rollup(sd)
++            if not rollup.get("by_day") or not rollup.get("by_day_rules"):
++                raise AssertionError("审计滚动摘要缺按天/规则指纹：%r" % rollup)
++            inv = json.dumps(rollup.get("by_day_rules"), ensure_ascii=False)
++            if "revA" not in inv:
++                raise AssertionError("滚动摘要缺规则指纹：%s" % inv)
++            full = doctor.stats_data(sd)
++            eq(full.get("total"), 3, "审计全窗口（含归档）应读 3 条")
++            import feedback as FB
++            snap = FB.audit_snapshot()
++            if len(snap.get("calls") or set()) != 3:
++                raise AssertionError("feedback audit_snapshot 应读全窗口：%r" % snap)
++            eq(snap.get("has_audit"), True, "audit_snapshot 有审计")
++        # 归档清理不丢滚动摘要计数
++        (sd / C.CONFIG_NAME).write_text(json.dumps({"feedback_retention_days": 30}),
++                                        encoding="utf-8")
++        for f in sd.glob("audit-*.jsonl"):
++            os.utime(f, (time.time() - 40 * 86400, time.time() - 40 * 86400))
++            break
++        C._audit_prune_archives(sd, {"feedback_retention_days": 30})
++        if C.audit_rollup(sd).get("by_day_rules") != rollup.get("by_day_rules"):
++            raise AssertionError("归档清理后滚动摘要不应丢失")
++
++    if not doctor._readonly_lead("for f in a b; do head -n 1 \"$f\"; done"):
++        raise AssertionError("控制流只读命令应标为误拒候选")
++    if not doctor._readonly_lead("cat <<'EOF'\nhello\nEOF"):
++        raise AssertionError("只读 heredoc 应标为误拒候选")
++    if doctor._readonly_lead("for f in *.txt; do touch \"$f\"; done"):
++        raise AssertionError("控制流含写不应标为误拒候选")
++    if doctor._readonly_lead("cat <<'EOF' > out.txt\nhello\nEOF"):
++        raise AssertionError("heredoc 写重定向不应标为误拒候选")
++
+ 
+ @case("78 触发摘要统一预算渲染：多库长 hint 不静默丢弃，矩阵边界不丢库")
+ def _():
+@@ -3479,6 +3721,19 @@ def _():
+             notes = doctor.host_coverage(other)
+             if len(notes) != 1 or "WorkBuddy" not in notes[0] or "用户级 settings.json" not in notes[0]:
+                 raise AssertionError("WorkBuddy 用户级 settings 命中异常：%r" % notes)
++            # 事件覆盖矩阵：Trae 模板缺 SubagentStart/PostToolUse；缺失项明确列出
++            rows = {r["host"]: r for r in doctor.host_event_matrix(root)}
++            eq(set(rows), {"trae", "codex", "workbuddy", "pi"}, "事件覆盖矩阵四宿主")
++            for miss in ("SubagentStart", "PostToolUse"):
++                if miss not in rows["trae"].get("missing", []):
++                    raise AssertionError("Trae 事件矩阵应标缺 %s：%r" % (miss, rows["trae"]))
++            if "PreToolUse" not in rows["workbuddy"].get("events", []):
++                raise AssertionError("WorkBuddy 事件覆盖未读到 PreToolUse：%r" % rows["workbuddy"])
++            trust_row, load_row = doctor.trust_and_loading(root, root / "no-state")
++            eq(len(trust_row), 4, "信任状态四宿主")
++            eq(len(load_row), 4, "扩展加载四宿主")
++            if not all("未知" in x["status"] or "未配置" in x["status"] for x in trust_row):
++                raise AssertionError("无法探测的信任状态应写未知：%r" % trust_row)
+ 
+     event = {"session_id": "host-session", "turn_id": "turn", "tool_use_id": "call",
+              "hook_event_name": "PreToolUse", "tool_name": "Bash"}
+@@ -3518,7 +3773,19 @@ def _():
+            "workbuddy", "observe adapter")
+         with patch.dict(os.environ, {"AGENT_GOVERNANCE_HOST": "1", "AGENT_GOVERNANCE_ADAPTER": "trae"}):
+             eq(C.host_adapter(), "trae", "Trae adapter")
+-            eq(C.event_metadata(wb_event, "policy")["adapter"], "trae", "trae 元数据")
++            trae_meta = C.event_metadata(wb_event, "policy")
++            eq(trae_meta["adapter"], "trae", "trae 元数据")
++            if not trae_meta.get("call"):
++                raise AssertionError("Trae 有 session_id+tool_use_id 应关联 call：%r" % trae_meta)
++            eq(trae_meta.get("tool_use_id"), "call-1", "Trae tool_use_id 记录")
++            # 字段缺失不误报：无 tool_use_id 时 call 为空且不异常
++            missing_meta = C.event_metadata({"session_id": "s-only"}, "policy")
++            eq(missing_meta.get("call"), None, "缺 tool_use_id 不关联")
++            full_meta = C.event_metadata({**wb_event, "agent_id": "a-1", "agent_type": "subagent",
++                                          "hook_event_name": "PreToolUse"}, "policy")
++            eq(full_meta.get("agent_id"), "a-1", "记录 agent_id")
++            eq(full_meta.get("agent_type"), "subagent", "记录 agent_type")
++            eq(full_meta.get("hook_event"), "PreToolUse", "记录 hook_event")
+         with patch.dict(os.environ, {"AGENT_GOVERNANCE_HOST": "1", "AGENT_GOVERNANCE_ADAPTER": "pi"}):
+             eq(C.host_adapter(), "pi", "pi adapter")
+             pi_meta = C.event_metadata(wb_event, "policy")
+@@ -3669,8 +3936,8 @@ def _():
+             raise AssertionError("feedback 缺 policy 事件：%r" % fb_lines[-3:])
+         pol = [r for r in fb_lines
+                if r.get("kind") == "policy" and r.get("tool") == "Write"][-1]
+-        for key in ("reason", "hint", "tool_kind"):
+-            if not pol.get(key):
++        for key in ("reason", "hint", "tool_kind", "reason_len", "hint_len"):
++            if key not in pol:
+                 raise AssertionError("feedback policy 缺字段 %s：%r" % (key, pol))
+         if pol.get("tool_kind") != "write":
+             raise AssertionError("feedback policy tool_kind 异常：%r" % pol.get("tool_kind"))
+@@ -3697,7 +3964,8 @@ def _():
+         with contextlib.redirect_stdout(rep_out):
+             rc = FB.cmd_report(argparse.Namespace(since=""))
+         rep_text = rep_out.getvalue()
+-        if rc != 0 or "使用反馈数据底稿" not in rep_text or "事件数" not in rep_text:
++        if (rc != 0 or "使用反馈数据底稿" not in rep_text or "事件数" not in rep_text
++                or "审计底稿" not in rep_text or "数据源" not in rep_text):
+             raise AssertionError("feedback report 输出异常：%r" % rep_text)
+         import cmd_policy as CP
+         if not CP.analyze("py -3 .agov/hook/feedback.py report --since 2026-12-25")["all_read"]:
+@@ -3706,6 +3974,17 @@ def _():
+         cfg_ok = {**C.DEFAULT_CONFIG, "feedback_enabled": True}
+         with patch.object(C, "load_config", side_effect=AssertionError("不应二次读配置")):
+             C.feedback_write("prompt", cfg=cfg_ok, mode="plan")
++        C.feedback_write("prompt", cfg=cfg_ok, mode="plan",
++                         triggers_injected=True, triggers_len=42)
++        pt = FB.aggregate(FB.load_events()).get("prompt_triggers") or {}
++        if pt.get("injected", 0) < 1 or pt.get("len_total", 0) < 42 or pt.get("unknown", 0) < 1:
++            raise AssertionError("prompt triggers 注入/长度/未知统计异常：%r" % pt)
++        hook_ev = [e for e in FB.load_events() if e.get("kind") == "hook"]
++        if not hook_ev:
++            raise AssertionError("feedback 缺 hook 开始/完成事件")
++        ht = FB.aggregate(FB.load_events()).get("hook_timing") or {}
++        if ht.get("starts", 0) < 1 or ht.get("finishes", 0) < 1 or not ht.get("timeout_ms"):
++            raise AssertionError("hook 耗时统计异常：%r" % ht)
+         # diagnose 窗口边界：窗口内缺失才 lost，窗口外/无 audit 记 expired
+         snap = {"has_audit": True, "start": "2026-12-25T02:00:00",
+                 "calls": {"c-known"}, "host_times": []}
+@@ -3717,6 +3996,8 @@ def _():
+         d1 = FB.diagnose(diag_events, audit=snap)
+         eq(d1["lost"], 1, "窗口内缺失才计 lost")
+         eq(d1["expired"], 1, "窗口外计 expired")
++        if not d1.get("expired_by_day") or not d1.get("expired_by_rules") or not d1.get("expired_reasons"):
++            raise AssertionError("过期未核对缺按天/规则指纹/原因摘要：%r" % d1)
+         d2 = FB.diagnose(diag_events, audit={"has_audit": False, "start": "",
+                                              "calls": set(), "host_times": []})
+         eq(d2["lost"], 0, "无 audit 不判 lost")
+@@ -3800,6 +4081,13 @@ def _():
+         den_json = json.loads(den_out.getvalue())
+         if not den_json.get("denies") or not den_json.get("by_rule"):
+             raise AssertionError("feedback denies 聚合异常：%r" % den_json)
++        grp = den_json.get("group") or {}
++        for key in ("by_rule", "by_fingerprint", "by_tool", "by_reason",
++                    "by_cmd_shape", "by_cmd_full"):
++            if key not in grp:
++                raise AssertionError("feedback denies --group 缺 %s：%r" % (key, den_json))
++        if "missing_fields" not in grp or "field_gaps" not in den_json:
++            raise AssertionError("feedback denies 未标注字段缺口：%r" % den_json)
+         status_out = io.StringIO()
+         with contextlib.redirect_stdout(status_out):
+             rc_status = FB.cmd_status(argparse.Namespace())
+@@ -3819,15 +4107,23 @@ def _():
+             out_lim = proc_lim.stdout or ""
+             if "限制" not in out_lim or "cmd_audit_max=7（配置覆盖）" not in out_lim:
+                 raise AssertionError("doctor 主输出缺限制行/覆盖标注：%s" % out_lim)
++            if "项目信任" not in out_lim or "扩展加载" not in out_lim or "事件覆盖" not in out_lim:
++                raise AssertionError("doctor 主输出缺信任/加载/事件覆盖：%s" % out_lim)
++            if "状态说明" not in out_lim or ".git/agent-governance" not in out_lim:
++                raise AssertionError("doctor 主输出缺状态目录纠偏说明：%s" % out_lim)
+             if "pending_max_text=2000（配置覆盖）" in out_lim:
+                 raise AssertionError("非法 limits 不应标为配置覆盖：%s" % out_lim)
+             proc_diag = subprocess.run(
+                 [sys.executable, str(HERE / "doctor.py"), "--diagnostic"],
+                 capture_output=True, text=True, encoding="utf-8", errors="replace", env=env_lim)
+-            diag_lim = json.loads(proc_diag.stdout or "{}").get("limits") or {}
++            diag_obj = json.loads(proc_diag.stdout or "{}")
++            diag_lim = diag_obj.get("limits") or {}
+             eq(diag_lim.get("cmd_audit_max"), 7, "diagnostic limits 覆盖值")
+             eq(diag_lim.get("pending_max_text"), 2000, "diagnostic limits 非法回退")
+             eq(len(diag_lim), len(C.LIMITS), "diagnostic limits 覆盖全部键")
++            for key in ("event_coverage", "project_trust", "extension_loading", "rollup"):
++                if key not in diag_obj:
++                    raise AssertionError("diagnostic 缺 %s：%r" % (key, diag_obj))
+         finally:
+             if old_cfg is None:
+                 if cfg_path.exists():

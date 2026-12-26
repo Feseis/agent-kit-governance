@@ -781,6 +781,52 @@ def embed_json(data) -> str:
             .replace("\u2029", "\\u2029"))
 
 
+BRIEF_SUMMARY_MAX_DEFAULT = 400
+
+
+def _positive_limit(value):
+    """config limits 覆盖值归一为正整数；非数字/布尔/非正数/非整数小数返回 None。"""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, float):
+        if value != value or value in (float("inf"), float("-inf")) or not value.is_integer():
+            return None
+        value = int(value)
+    return value if isinstance(value, int) and value > 0 else None
+
+
+def brief_summary_limit(root=None) -> int:
+    """新会话摘要截断上限：与 hook LIMITS.brief_max 单一真源（状态目录 config.json 的
+    limits.brief_max 可覆盖）；规则层不可用时回退 BRIEF_SUMMARY_MAX_DEFAULT。"""
+    root = Path(root or ROOT)
+    runtime = root / ".agov" / "hook" / "_common.py"
+    if runtime.is_file():
+        try:
+            spec = importlib.util.spec_from_file_location("_agentkit_limit_reader", runtime)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            if hasattr(module, "limit"):
+                value = module.limit("brief_max")
+            else:
+                limits = getattr(module, "LIMITS", None)
+                value = limits.get("brief_max") if isinstance(limits, dict) else None
+            limit = _positive_limit(value)
+            if limit is not None:
+                return limit
+        except Exception:
+            pass
+    try:
+        config = json.loads((_pending_state_dir(root) / "config.json").read_text(encoding="utf-8"))
+    except Exception:
+        config = None
+    overrides = config.get("limits") if isinstance(config, dict) else None
+    if isinstance(overrides, dict):
+        limit = _positive_limit(overrides.get("brief_max"))
+        if limit is not None:
+            return limit
+    return BRIEF_SUMMARY_MAX_DEFAULT
+
+
 def brief_summary_from_index(text: str) -> str:
     """与 .agov/hook/mode.py 的首轮摘要解析保持一致；hook 受保护，此处提供文本入口。"""
     sections, cur, meta = {}, None, ""
@@ -825,7 +871,7 @@ def brief_summary_from_index(text: str) -> str:
         parts.append("生效决策 %d / 规范 %d" % (decisions, specs))
     if recent:
         parts.append("最近：" + "；".join(recent))
-    return ("新会话摘要（来自 export/00-索引.md）：" + " | ".join(parts))[:400]
+    return ("新会话摘要（来自 export/00-索引.md）：" + " | ".join(parts))[:brief_summary_limit()]
 
 
 def preview_context(index_text=None) -> dict:

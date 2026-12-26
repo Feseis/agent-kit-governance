@@ -15,7 +15,7 @@
 - 本次更新：{{CHANGE_NOTE}}
 - 规则自检基线：{{SELFTEST}}
 - 产物指纹：{{SNAPSHOT}}
-- 说明：本页记录最近使用的来源包。组件来源、实际摘要与结果见 `.agov/INSTALLATION.json`，用产物中的 `scripts/verify.py --target . --inventory` 复核。宿主接线定义变更后由人工重新核对信任。
+- 说明：本页记录最近使用的来源包。组件来源、实际摘要与结果见 `.agov/INSTALLATION.json`，可用目标仓库 `.agov/scripts/verify.py --target . --inventory`（安装包目录缺失时也可运行）复核。宿主接线定义变更后由人工重新核对信任。
 
 ## 给下游 AI：AGENTS.md 工作流对齐
 
@@ -27,10 +27,10 @@
 
 | 归属 | 内容 | 规则 |
 |---|---|---|
-| 上游框架（只读同步） | `.agov/hook/*`、`.agov/docs/` 框架文件（`ai_doc.py`、`retrieval.py`、`status_model.py`、`schema.sql`、`selftest_docs.py`、`view_template.html`、`preview_template.html`）、`.agov/knowledge/README.md`、`.agov/knowledge/_template/`、`.agov/CHANGELOG.md`、`.agov/UPSTREAM.md`（本文件）、`.agov/AGENTS.md.template`（AGENTS.md 工作流参考） | 下游不手改；升级由安装包 `scripts/install.py` 覆盖同步；`.agov/hook` 属受保护路径，须在人工终端执行 |
+| 上游框架（只读同步） | `.agov/hook/*`、`.agov/docs/` 框架文件（`ai_doc.py`、`retrieval.py`、`status_model.py`、`schema.sql`、`selftest_docs.py`、`view_template.html`、`preview_template.html`）、`.agov/scripts/`（`verify.py`、`check_knowledge.py`、`check_all.py`、`_paths.py`、`_installation.py`，随安装复制并随仓库入库）、`.agov/knowledge/README.md`、`.agov/knowledge/_template/`、`.agov/CHANGELOG.md`、`.agov/UPSTREAM.md`（本文件）、`.agov/AGENTS.md.template`（AGENTS.md 工作流参考） | 下游不手改；升级由安装包 `scripts/install.py` 覆盖同步；`.agov/hook` 属受保护路径，须在人工终端执行 |
 | 安装器维护 | `.trae/hooks.json`、`.codex/hooks.json`、WorkBuddy 用户级 `settings.json`（仓库外）、`.gitignore` 追加项、`.agov/INSTALLATION.json` | 原位合并，保留自定义 hook、其它设置键与项目自己的行；安装清单由安装器写入 |
 | 项目自有 | `AGENTS.md`（下游维护，工作流口径对照 `.agov/AGENTS.md.template` 由下游 AI 合并更新，不整篇覆盖）、`.agov/docs` 数据（`docs.db`、`docs.dump.sql`、`export/`、`.agov/view/` 本地预览默认不入库可重建）、`.agov/knowledge/<库名>/`、`.agov/knowledge/triggers.json`、业务代码 | 下游维护；文档数据经 `.agov/docs/ai_doc.py` 读写 |
-| 仅上游持有（不入仓库） | `references/`、`使用说明书.md`、`scripts/*.py`、`prompts/`、`tools/`、`evaluation/` | 在本机安装包目录查看 |
+| 仅上游持有（不入仓库） | `references/`、`使用说明书.md`、安装包内 `scripts/*.py`（其中校验脚本随 install 复制到 `.agov/scripts/` 入库）、`prompts/`、`tools/`、`evaluation/` | 在本机安装包目录查看 |
 
 ## 升级与反馈
 
@@ -38,7 +38,7 @@
   - 全量安装/升级：`py -3 "<agent-governance-installer>/scripts/install.py" --target <repo>`
   - 只升级组件：`py -3 "<agent-governance-installer>/scripts/install.py" --target <repo> --only hook --force --host none`
 - 升级后必做：由下游 AI 读 `.agov/CHANGELOG.md` 顶部条目（本次更新）与 `.agov/UPSTREAM.md`「给下游 AI」，按「升级」动作对齐 `AGENTS.md` 与本仓库配置。
-- 验收：`py -3 .agov/hook/selftest.py`、`py -3 .agov/docs/selftest_docs.py`、`py -3 .agov/docs/ai_doc.py check`、`py -3 "<agent-governance-installer>/scripts/verify.py" --target .`
+- 验收：`py -3 .agov/hook/selftest.py`、`py -3 .agov/docs/selftest_docs.py`、`py -3 .agov/docs/ai_doc.py check`、`py -3 .agov/scripts/verify.py --target .`
 - 恢复未完成的安装：在人工终端按相同来源和参数重试，或执行 `py -3 "<agent-governance-installer>/scripts/install.py" --target . --rollback`。
 - 反馈：下游不直接改上游；按上游包 `prompts/06-反馈.md` 收集证据并经用户转发给上游，或用 `py -3 .agov/hook/pending.py add --kind defect --text "..."` 登记框架缺陷。
 

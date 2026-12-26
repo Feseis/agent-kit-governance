@@ -15,6 +15,18 @@
 
 ---
 
+## 2026-12-27（T-044 摩擦指标、T-033 文档/记录清理、规则层诊断与待办归属补丁）
+
+- 改动：① T-044（决策 4A）：新增 `evaluation/friction_metrics.py`（只读聚合 mode/adapter/rule 拒绝率、只读误拒候选、deny 后重试统计，缺字段记缺口）；`evaluation/feedback/README.md` 增约定“今后真实反馈先按 YYYY-MM-DD-主题.md 逐字保存原文再评估”，2026-12-26 原文缺失按 4A 跳过归档；M-001/T-044 记录裁决与关联。② T-033（决策 3A）：P3 文档合并去重（AGENTS/模板/说明书/SKILL/references/prompts 按主真源短引用，AGENTS.md 压到 5988 字符）、P4 记录体系文档（T 自解释不复述 P、回执真源收敛到 references/03、pending 归属说明）、P2 非保护文件机械清理（selftest_docs helper、preview 去重、check_all 合并 run_*）；hook 死码/feedback 诊断精简未做留 T-033。③ T-043/T-050 直写：`check_all.py --strict`；`ai_doc.py` 摘要上限共用 `brief_max`；`check_knowledge.py` 范围跨度读 `limits.knowledge_max_range_span`。④ 规则层补丁 `tools/hook-batch-2026-12-26.patch`（受保护路径，人工终端 `py -3 tools/release.py` 应用）：T-031 build 范围提醒（1B）；T-032 pending 会话归属+跨会话 `--takeover`、T-048 target 不再固定 23 字；T-042 审计轮转/摘要/Trae 字段/prompt triggers/denies --group；T-043 全窗口只读误判候选/hook 耗时/覆盖矩阵/report 合并；T-045 doctor 信任与扩展状态、state_dir 误判说明；T-049 `*_len` 字段；T-050 py_analysis SQL 上限引用 LIMITS。
+- 升级：先人工终端运行 `py -3 tools/release.py` 应用补丁并重建产物/宿主；随后按常规用新产物升级目标仓库（新增 `.agov/scripts/` 随仓库入库）。`--strict` 与限制键口径见 references/04。
+- 验证：`tools/ci.py --timings` 全过（含 hook 自检 107/107、文档 46/46、临时安装、`.agov/scripts` 统一校验）；补丁在 HEAD 临时副本 `patch -p1` 零 fuzz 应用后 selftest 107/107、selftest_docs 46/46、check_consistency PASS、ai_doc check 0 不通过（副本需先 export）。
+
+## 2026-12-26（T-037 校验脚本随安装入库 .agov/scripts + T-030 模板缺失脚本/解释器 exit 2）
+
+- 改动：① T-037（决策 5A）：`skill/scripts/install.py` 全量/升级/`--only` 均把 `_paths.py`、`_installation.py`、`verify.py`、`check_knowledge.py`、`check_all.py` 复制到目标仓库 `.agov/scripts/`（内容一致跳过、`--dry-run` 不落盘、随仓库入库）；`AGENTS.md.template`/`example-AGENTS.md` 命令表改指 `.agov/scripts/...` 并删除「安装包目录未入库可跳过」；`_paths.py` 增加技能包/已安装 `.agov/scripts/` 解析（`package_root`/`installed_root`/`scripts_dir`），`verify.py`/`check_all.py`/`check_knowledge.py` 在安装位置可独立运行（无技能包时跳过产物基线与脏树告警，verify 新增 `.agov/scripts` 就位检查）；`selftest_docs.py` case 31 安装后改用 `.agov/scripts/check_knowledge.py`；`UPSTREAM.md.template`、`references/02`/`04`、`使用说明书`、`SKILL`、`installer-README/AGENTS`、`tools/ci.py` 同步。② T-030 模板侧：`.codex/hooks.json`、`.trae/hooks.json`、`skill/assets/hooks/workbuddy.json` 增加 hook 脚本与解释器存在性检查，缺失时写 stderr 并 `exit 2`（WorkBuddy 非受治理仓库无 `.agov/hook/` 仍静默放行）；`install.py` 识别旧模板命令原位升级；`references/02`/`04`、`SKILL` 同步口径。
+- 升级：下游用新版产物重装/升级（`py -3 agov.pyz` 或 `install.py --target <repo>`）即补齐 `.agov/scripts/` 并原位替换旧宿主模板命令（改过命令的 Codex 需重新在 `/hooks` 信任）；源仓库自举仍走人工终端。
+- 验证：`py -3 -m compileall -q skill/scripts tools`；`py -3 .agov/docs/selftest_docs.py` 46/46；`py -3 tools/check_consistency.py` PASS；临时空目标（%TEMP%）安装后排除安装包目录运行 `.agov/scripts/check_all.py --target .` 全过；缺脚本 verify/check_all 失败、旧目标升级补回 `.agov/scripts/` 并替换旧模板、重跑幂等（5 个脚本跳过）、`--dry-run` 不落盘；T-030 探针缺脚本/缺解释器在 bash 与 PowerShell 下均返回退出码 2（WorkBuddy 非受治理仓库返回 0）。
+
 ## 2026-12-26（收尾：T-058/T-059/T-061 置已完成；验证副本约定）
 
 - 改动：① release `e992381` 成功后按 M-002 步骤 3 复核：`selftest` 107/107、`selftest_docs` 46/46、`ci.py` 全过，`T-058`（复述去重）与 `T-059`（workbuddy-lineage 补丁已应用并发布）置已完成；doctor 多代理矩阵 workbuddy=已实测。② 挂起项 P-025 转正为 T-061 并关闭：规则层验证副本建在系统临时目录（`%TEMP%`）并即用即删，不落在仓库上级目录；约定写入 `AGENTS.md` 与 `skill/references/01-模型与边界.md`。

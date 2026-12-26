@@ -12,12 +12,12 @@
 目标：总字符 ≤6000（硬 8000），单行 ≤240 字，行数不设硬限；AGENTS.md 只留项目定位、命令、模块、项目特有约定、代码风格正例、场景入口（任务域）、边界、提交。
 
 步骤：
-1. 先跑新版 verify.py --target .，记下当前字符数、超长行与「场景入口罗列多个知识库入口」告警。
+1. 先跑新版 `py -3 .agov/scripts/verify.py --target .`，记下当前字符数、超长行与「场景入口罗列多个知识库入口」告警。
 2. 共享协议全文段（验证档定义、收尾三问、回执细则、外部检索协议、根因/重构细则）压成一行要点或指向 references 的指针，不抄全文；这些提醒 hook 每轮会注入。
 3. 场景入口表只写任务域，删掉逐库罗列的 .agov/knowledge/<库>/00-使用说明.md、00-索引.md 路径，库路由交给 .agov/knowledge/triggers.json。
 4. 手写的项目规范/操作步骤迁到 .agov/docs（用 ai_doc.py new/edit，禁手写编号），AGENTS.md 只留 S-xxx/关键词路由；被压成几百字的单行恢复成短句或拆行。
 5. 不改业务代码与 .agov/hook、ai_doc.py 等框架文件；不删信息只迁出，并在回复里列出每条迁去哪。
-6. 迁移完跑 verify.py --target .、check_knowledge.py --target . --strict、ai_doc.py check、.agov/hook/doctor.py、.agov/hook/selftest.py，全过后自动本地提交并给出四行回执。
+6. 迁移完跑 `py -3 .agov/scripts/verify.py --target .`、`py -3 .agov/scripts/check_knowledge.py --target . --strict`、`py -3 .agov/docs/ai_doc.py check`、`py -3 .agov/hook/doctor.py`、`py -3 .agov/hook/selftest.py`，全过后自动本地提交并给出四行回执。
 
 do
 ```

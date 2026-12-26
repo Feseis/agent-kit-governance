@@ -93,12 +93,12 @@
     }
   },
   "stats": {
-    "total": 129,
-    "active": 127,
+    "total": 130,
+    "active": 128,
     "effective": 67,
-    "pending": 17,
-    "todos": 17,
-    "completed": 33,
+    "pending": 16,
+    "todos": 16,
+    "completed": 35,
     "held": 10,
     "held_all": 10,
     "historical": 2,
@@ -107,12 +107,12 @@
       "decision": 65,
       "manual": 2,
       "spec": 1,
-      "todo": 61
+      "todo": 62
     },
     "by_status": {
       "生效": 67,
-      "待办": 17,
-      "已完成": 33,
+      "待办": 16,
+      "已完成": 35,
       "搁置": 10,
       "已废弃": 2
     },
@@ -128,9 +128,9 @@
         "生效": 1
       },
       "todo": {
-        "已完成": 33,
+        "已完成": 35,
         "已废弃": 1,
-        "待办": 17,
+        "待办": 16,
         "搁置": 10
       }
     }
@@ -5878,6 +5878,17 @@
       ],
       "mentioned_by": [
         {
+          "id": "M-001",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "裁决记录",
+              "seq": 5,
+              "line": 2
+            }
+          ]
+        },
+        {
           "id": "T-044",
           "origin": "mention",
           "evidence": [
@@ -6053,7 +6064,7 @@
       "status": "生效",
       "seq": 1,
       "created": "2026-12-17",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "AGENTS.md;docs/使用说明书.md",
@@ -6082,6 +6093,12 @@
           "kind": "复盘原则",
           "heading": "复盘原则",
           "body": "1. 多轮问询：复盘不是一次性报告。由用户在上游与项目侧之间转发，上游按回传证据继续追问未答点、证据缺口与新疑点，直到边界确认；未答不视为完成。\n\n2. 根因优先与重构判定：不接受逐条补白名单、加特例的补救式修改。收到反馈先分析根因与影响面，再判断重构必要性；值得重构就整体重构、同类根因一次改透，并在方案中写明根因与改动范围，确认后再动手。\n3. 预判式重构：修复/重构先查根因与影响面；能从结构或机制上解决就整体重构，同时覆盖可预见的同类边界与回归用例，不只修当前一例，不做逐条补丁式补救；方案写明根因与改动范围，确认后实施。原则须对所有接入 agent-governance 的项目生效：由 mode.py 每轮注入 + 项目 AGENTS 模板 + verify 建议项共同承载，而非仅写在上游文档。"
+        },
+        {
+          "seq": 5,
+          "kind": "裁决记录",
+          "heading": "裁决记录",
+          "body": "2026-12-26 裁决（W4 自迭代与 12-26 反馈归档）：\n- 已完成：回归语料 evaluation/corpus/deny-corpus.json（32 条）与回放审计 evaluation/replay_audit.py 已接入 tools/ci.py（详见 D-064）；新增摩擦指标工具 evaluation/friction_metrics.py，只读聚合 feedback 事件（--events-dir 指向含 events-*.jsonl 的目录，可选 --audit 对照），按 mode/adapter/rule 输出拒绝率与计数、只读命令误拒候选（仅形态候选、不判定误拒）、deny 后重试与疑似授权后放行（同 session 口径，缺字段显式列缺口、不写假 0），缺数据/空目录/坏行兼容，退出码 0（正常输出，含已标注缺口）/2（显式输入不可读）。\n- 关联：本记录第 3 节 D（规则层 deny 分布与合理性）与 F（成本/副作用）的量化口径由 friction_metrics.py 承载；工具只做只读聚合，不替代逐条证据核对，也不直接把候选当误拒缺陷。\n- 归档裁决（用户 4A）：2026-12-26 反馈原文当时未留存，跳过 evaluation/feedback/2026-12-26-*.md 归档，不凭记忆补写；今后收到真实用户/下游反馈，必须先按 evaluation/feedback/README.md 约定以 YYYY-MM-DD-主题.md 逐字保存原文再评估。\n- 验证：friction_metrics.py 以合成临时 JSONL 做 T1 冒烟（正常数据、空目录、坏行与旧事件缺 session/mode、显式路径与 audit 缺失）通过；未写入任何未实跑的真实数据数值，真实 fall 事件跑数留待可只读访问副本或人工终端执行。"
         }
       ],
       "outgoing": [],
@@ -6095,6 +6112,17 @@
               "section": "步骤",
               "seq": 1,
               "line": 1
+            }
+          ]
+        },
+        {
+          "id": "D-064",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "裁决记录",
+              "seq": 5,
+              "line": 2
             }
           ]
         }
@@ -6216,6 +6244,11 @@
               "section": "进展",
               "seq": 3,
               "line": 1
+            },
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 4
             }
           ]
         }
@@ -6272,6 +6305,11 @@
         {
           "rev": 10,
           "ts": "2026-12-25T09:41:22",
+          "op": "update"
+        },
+        {
+          "rev": 11,
+          "ts": "2026-12-26T23:44:52",
           "op": "update"
         }
       ]
@@ -10052,7 +10090,7 @@
       "status": "待办",
       "seq": 30,
       "created": "2026-12-24",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "tools/release.py",
@@ -10074,7 +10112,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-25 复核（D-046 分流）：codex-feedback 补丁已应用（P-055/P-056 已关闭），剩余 Codex/插件覆盖探针与模板 fail-open 加固，保留待办。\n2026-12-26 清理收窄：codex-feedback 补丁已应用；剩余模板在脚本/解释器缺失时返回退出码 2 的 fail-open 加固与 Codex/插件覆盖探针（探针部分与 T-027 合并跟踪）。"
+          "body": "2026-12-25 复核（D-046 分流）：codex-feedback 补丁已应用（P-055/P-056 已关闭），剩余 Codex/插件覆盖探针与模板 fail-open 加固，保留待办。\n2026-12-26 清理收窄：codex-feedback 补丁已应用；剩余模板在脚本/解释器缺失时返回退出码 2 的 fail-open 加固与 Codex/插件覆盖探针（探针部分与 T-027 合并跟踪）。\n2026-12-27 模板侧加固完成：.codex/.trae/WorkBuddy hook 模板在脚本/解释器缺失时显式 exit 2（非受治理仓库 WorkBuddy 放行 0），install 可原位升级旧模板；tools/ci.py 探针通过。剩余仅真机 Codex/插件覆盖探针（外部条件）。"
         }
       ],
       "outgoing": [],
@@ -10208,6 +10246,11 @@
           "rev": 7,
           "ts": "2026-12-26T23:26:17",
           "op": "update"
+        },
+        {
+          "rev": 8,
+          "ts": "2026-12-27T00:22:17",
+          "op": "update"
         }
       ]
     },
@@ -10218,7 +10261,7 @@
       "status": "待办",
       "seq": 31,
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": ".agov/hook/mode.py",
@@ -10235,6 +10278,12 @@
           "kind": "验收",
           "heading": "验收",
           "body": "待明确（由挂起项 P-062 转正，需补充可验收标准）\n补丁改 mode.render_context 注入 build 轮授权范围（刚确认动作/目标/停止条件）与首步回显，注明暂停后未执行写入失效与在飞进程边界；selftest 扩展断言保持 107；文案与边界需用户确认后实施（T1）。"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-27 已按决策 1B 备补丁：tools/hook-batch-2026-12-26.patch（mode.py build 注入一句范围提醒，不强制首步回显；单测 107/107）；待人工终端 release.py 应用。"
         }
       ],
       "outgoing": [],
@@ -10305,6 +10354,11 @@
           "rev": 2,
           "ts": "2026-12-25T18:01:15",
           "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T00:22:18",
+          "op": "update"
         }
       ]
     },
@@ -10315,7 +10369,7 @@
       "status": "待办",
       "seq": 32,
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": ".agov/hook/pending.py",
@@ -10332,6 +10386,12 @@
           "kind": "验收",
           "heading": "验收",
           "body": "待明确（由挂起项 P-063 转正，需补充可验收标准）\n补丁改 pending.py 记录增 session/owner/batch 字段并兼容旧记录，关闭他人项阻止或确认；跨文件协议同步 references/03 与 ai_doc 联动（T3）；字段名与关闭语义需用户确认后实施。"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-27 已按决策 2A 备补丁：tools/hook-batch-2026-12-26.patch（pending add 记 session_id/owner/batch，旧记录兼容，同会话可关，跨会话默认拒绝并需 --takeover；README/references/03 同步；107/107）；待人工终端 release.py 应用。"
         }
       ],
       "outgoing": [],
@@ -10402,6 +10462,11 @@
           "rev": 2,
           "ts": "2026-12-25T18:01:16",
           "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T00:22:18",
+          "op": "update"
         }
       ]
     },
@@ -10412,7 +10477,7 @@
       "status": "待办",
       "seq": 33,
       "created": "2026-12-25",
-      "updated": "2026-12-25",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": ".agov/docs/preview_template.html;tools/ci.py;skill/references",
@@ -10429,6 +10494,12 @@
           "kind": "验收",
           "heading": "验收",
           "body": "待明确（由挂起项 P-064 转正，需补充可验收标准）"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-27 文档子代理：P3 文档合并（有边界不重写规范）——主真源收敛为 references/01（验证档/判定顺序/授权与注入分层）与 references/03（文档、知识库、收尾回执、挂起账本）；AGENTS.md 压缩至 5988 字符（≤6000 软预算、最长行 ≤240）并保留命令表与工具设计宗旨，AGENTS.md.template/skill/assets/example-AGENTS.md 同步回执四行、验证档缩写与 T 自解释；docs/使用说明书.md、skill/SKILL.md、README.md、references/01/03/04/05、prompts/06/07、.agov/knowledge/README.md 去掉重复规范全文，改为短引用/指针；修正 WorkBuddy/Codex 旧 fail-open 与「非 0/非 2 退出」矛盾口径，校验脚本路径统一 .agov/scripts/（安装包 scripts/install.py 为合法安装入口），同步 .agov/AGENTS.md.template 与 .agov/UPSTREAM.md。P4 记录体系文档化：挂起项 kind 以 pending.py 的 KINDS 为准（proposed/deferred/placeholder/limit/defect/blocked-check；旧 todo 仅 proposed 兼容别名），同步 references/03、prompts/06、AGENTS/模板/示例与使用说明书；新增 T 标题/目标/验收自解释、不复述 P-xxx 原文约束（写入 references/03 挂起账本/转正/收尾三问与各短引用）；回执/收尾沉淀真源收敛到 references/03「任务收尾与知识沉淀」「回执格式」，references/01 与其它文档只留短引用；未改 pending.py 代码，无需改码。P2 文档侧承接：references/04 新增「限制键与配置覆盖」表（既有 15 键 + cmd_digest_max/error_detail_max/agents_max_chars/hook_timeout_ms/knowledge_max_range_span，_common.LIMITS 为真源，说明截断/拒绝超限行为与 config.json limits 覆盖、doctor 生效表），README 已知限制、使用说明书 §6、references/03 同步；check_knowledge.py 的 MAX_RANGE_SPAN/knowledge_max_range_span 可配口径写入 references/03 与 .agov/knowledge/README.md；P2 代码本身（hook 补丁、check_knowledge 读取 limits）由另一代理落地，本记录不声称其已完成。验证：py -3 tools/check_consistency.py PASS；py -3 .agov/docs/selftest_docs.py 46/46；py -3 .agov/docs/ai_doc.py check 0 项不通过。\n2026-12-27 本轮（决策 3A）：P3 文档合并去重与 P4 记录体系文档已完成（主真源 references/01/03/04，AGENTS 5988 字符，回执真源收敛，T 自解释约定，pending 归属说明）；P2 非保护文件机械清理（selftest_docs 去重 helper、preview 列表渲染去重、check_all/check_knowledge 合并重复函数）已完成，行为不变；hook 死码与 feedback 诊断精简、pending kind 改名仍留待后续。"
         }
       ],
       "outgoing": [],
@@ -10482,6 +10553,16 @@
           "rev": 1,
           "ts": "2026-12-25T17:53:45",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-27T00:12:31",
+          "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T00:22:19",
+          "op": "update"
         }
       ]
     },
@@ -10849,10 +10930,10 @@
       "id": "T-037",
       "kind": "todo",
       "title": "check 脚本仓库内自包含（不依赖 agent-governance-installer 目录常驻）",
-      "status": "待办",
+      "status": "已完成",
       "seq": 37,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": ".agov/hook/README.md;AGENTS.md.template;skill/scripts/install.py",
@@ -10869,6 +10950,12 @@
           "kind": "验收",
           "heading": "验收",
           "body": "评估把校验脚本随 install 复制到仓库内固定目录（如 .agov/scripts）或提供等价发现机制；更新 AGENTS.md.template/example/install/verify/打包与 selftest_docs；安装包目录缺失时目标仓库可独立跑统一校验"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-27 完成主体（决策 5A）：install 复制校验脚本到目标仓库 .agov/scripts/（全量/升级/--only，幂等、dry-run 不落盘），_paths/verify/check_all/check_knowledge 支持安装位置独立运行；模板/文档/ci 同步；tools/ci.py 全过。残留 script_effects 对 .agov/scripts 的 plan 映射另立待办并保留待人工终端补丁。"
         }
       ],
       "outgoing": [],
@@ -10885,6 +10972,17 @@
               "line": 1
             }
           ]
+        },
+        {
+          "id": "T-062",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "目标",
+              "seq": 1,
+              "line": 1
+            }
+          ]
         }
       ],
       "superseded_by": [],
@@ -10895,6 +10993,16 @@
           "rev": 1,
           "ts": "2026-12-26T14:15:21",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-27T00:22:07",
+          "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T00:22:08",
+          "op": "status"
         }
       ]
     },
@@ -11237,7 +11345,7 @@
       "status": "待办",
       "seq": 42,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "",
@@ -11254,6 +11362,12 @@
           "kind": "验收",
           "heading": "验收",
           "body": "待明确（由挂起项 P-007 转正，需补充可验收标准）"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-27 已备补丁 tools/hook-batch-2026-12-26.patch（审计轮转/保留窗口对齐、滚动摘要、Trae 字段、prompt triggers 记录、denies --group 实装、hook 耗时与只读候选全窗口；副本 107/107）；待人工终端 release.py 应用后再实测。"
         }
       ],
       "outgoing": [],
@@ -11280,6 +11394,11 @@
           "rev": 1,
           "ts": "2026-12-26T21:25:55",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-27T00:22:20",
+          "op": "update"
         }
       ]
     },
@@ -11290,7 +11409,7 @@
       "status": "待办",
       "seq": 43,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "",
@@ -11312,7 +11431,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 清理收窄：宿主事件覆盖矩阵已由 T-053 落入 doctor（host_coverage）；剩余只读误拒候选覆盖全窗口并补动词/控制流/heredoc、记录 hook 开始/完成/耗时（暴露 30s 超时）、check_all --strict 或 triggers scope 零匹配失败、report 合并 audit+feedback 底稿。"
+          "body": "2026-12-26 清理收窄：宿主事件覆盖矩阵已由 T-053 落入 doctor（host_coverage）；剩余只读误拒候选覆盖全窗口并补动词/控制流/heredoc、记录 hook 开始/完成/耗时（暴露 30s 超时）、check_all --strict 或 triggers scope 零匹配失败、report 合并 audit+feedback 底稿。\n2026-12-27 剩余项已备补丁 tools/hook-batch-2026-12-26.patch（全窗口只读误拒候选、hook 耗时、doctor 覆盖/信任、report 合并）；check_all --strict 已直写入主仓并通过 ci；待人工终端 release.py 应用。"
         }
       ],
       "outgoing": [],
@@ -11356,6 +11475,11 @@
           "rev": 2,
           "ts": "2026-12-26T23:26:18",
           "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T00:22:21",
+          "op": "update"
         }
       ]
     },
@@ -11363,10 +11487,10 @@
       "id": "T-044",
       "kind": "todo",
       "title": "W4 自迭代剩余：摩擦指标、归档 2026-12-26 反馈与 M-001 裁决（语料/replay_audit/ci 已由 D-064 完成）",
-      "status": "待办",
+      "status": "已完成",
       "seq": 44,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "",
@@ -11388,7 +11512,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 清理收窄：语料 evaluation/corpus/deny-corpus.json 与 deny-baseline.json、evaluation/replay_audit.py 与 tools/ci.py 接入已由 D-064 完成；剩余摩擦指标（按 mode/adapter/rule 拒绝率、只读候选、deny 后重试/授权后放行）、归档 evaluation/feedback/2026-12-26-*.md、M-001 裁决与关联用例；原 ../agov-wt/corpus.json 口径已改为 evaluation/corpus/deny-corpus.json。"
+          "body": "2026-12-26 清理收窄：语料 evaluation/corpus/deny-corpus.json 与 deny-baseline.json、evaluation/replay_audit.py 与 tools/ci.py 接入已由 D-064 完成；剩余摩擦指标（按 mode/adapter/rule 拒绝率、只读候选、deny 后重试/授权后放行）、归档 evaluation/feedback/2026-12-26-*.md、M-001 裁决与关联用例；原 ../agov-wt/corpus.json 口径已改为 evaluation/corpus/deny-corpus.json。\n2026-12-26 摩擦指标与归档裁决（决策 4A）：\n- 新增 evaluation/friction_metrics.py：只读聚合 feedback 事件（--events-dir，默认仓库 .agov/state/feedback；可选 --audit），按 mode/adapter/rule 输出拒绝率与计数、只读命令误拒候选（仅形态候选、不判定误拒）、deny 后重试/疑似授权后放行（同 session；缺字段显式数据缺口、不写假 0），兼容空目录/空文件/坏 JSON 行/旧事件缺字段，输出 Markdown 或 --json，退出码 0（正常输出含已标注缺口）/2（显式输入不可读）。\n- evaluation/feedback/README.md 补存放约定：今后收到真实用户/下游反馈必须先按 YYYY-MM-DD-主题.md 逐字保存原文再评估；2026-12-26 反馈原文当时未留存，按用户 4A 决定跳过归档（不补写、不重建），已在 M-001 裁决记录注明。\n- 验证：合成临时 JSONL 的 T1 冒烟（正常数据、空目录、坏行与旧事件缺 session/mode、默认/显式缺目录、audit 缺失）全部符合预期；真实 fall 事件未实跑（--events-dir 指向 .git 下反馈路径被 R-PROTECTED 拦截，未取数）。\n- 剩余：T-044 状态收尾由主代理置完成；真实 fall 反馈跑数需人工终端或可只读访问副本执行。"
         }
       ],
       "outgoing": [],
@@ -11418,6 +11542,11 @@
               "section": "进展",
               "seq": 3,
               "line": 1
+            },
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 4
             }
           ]
         }
@@ -11453,6 +11582,16 @@
           "rev": 3,
           "ts": "2026-12-26T23:26:19",
           "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-26T23:44:59",
+          "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-27T00:22:09",
+          "op": "status"
         }
       ]
     },
@@ -11463,7 +11602,7 @@
       "status": "待办",
       "seq": 45,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "",
@@ -11485,7 +11624,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 清理收窄：README 已写真实 state_dir（.git/agent-governance 优先，回落 .agov/state，README:210）；剩余 doctor 明确输出宿主信任与扩展加载状态，并在 README 记录把状态目录误判为 .agov/state 的来源。"
+          "body": "2026-12-26 清理收窄：README 已写真实 state_dir（.git/agent-governance 优先，回落 .agov/state，README:210）；剩余 doctor 明确输出宿主信任与扩展加载状态，并在 README 记录把状态目录误判为 .agov/state 的来源。\n2026-12-27 已备补丁 tools/hook-batch-2026-12-26.patch：doctor 输出项目信任/扩展加载状态与覆盖矩阵，README 记录 state 目录误判来源；待人工终端 release.py 应用。"
         }
       ],
       "outgoing": [],
@@ -11516,6 +11655,11 @@
         {
           "rev": 2,
           "ts": "2026-12-26T23:26:20",
+          "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T00:22:26",
           "op": "update"
         }
       ]
@@ -11688,7 +11832,7 @@
       "status": "待办",
       "seq": 48,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "",
@@ -11710,7 +11854,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 清理收窄：MAX_TEXT 2000/MAX_TARGET 300（LIMITS 可配）与 --text-file 已生效；仅剩 pending.py:297 的 target[:23] 显示截断，需改可配或去限并同步 selftest 长度用例。"
+          "body": "2026-12-26 清理收窄：MAX_TEXT 2000/MAX_TARGET 300（LIMITS 可配）与 --text-file 已生效；仅剩 pending.py:297 的 target[:23] 显示截断，需改可配或去限并同步 selftest 长度用例。\n2026-12-27 已备补丁 tools/hook-batch-2026-12-26.patch：pending 摘要 target 改用 limits.pending_max_target（不再固定 23 字），selftest 扩断言保持 107；待人工终端 release.py 应用。"
         }
       ],
       "outgoing": [],
@@ -11730,6 +11874,11 @@
           "rev": 2,
           "ts": "2026-12-26T23:26:20",
           "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T00:22:27",
+          "op": "update"
         }
       ]
     },
@@ -11740,7 +11889,7 @@
       "status": "待办",
       "seq": 49,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "",
@@ -11762,7 +11911,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 清理收窄：cmd_audit/reason/feedback/approval/brief 等主体已入 LIMITS；剩余 ai_doc.py 新会话摘要仍硬编码 [:400] 与 mode.py limit('brief_max') 双源（需去双源或加一致性校验），以及 reason 等截断字段补 *_len 全量长度字段。"
+          "body": "2026-12-26 清理收窄：cmd_audit/reason/feedback/approval/brief 等主体已入 LIMITS；剩余 ai_doc.py 新会话摘要仍硬编码 [:400] 与 mode.py limit('brief_max') 双源（需去双源或加一致性校验），以及 reason 等截断字段补 *_len 全量长度字段。\n2026-12-27 直写完成：ai_doc brief 摘要上限与 mode 共用 brief_max（读状态目录 config limits 覆盖，selftest_docs 46/46）；hook 侧 reason/approval 等 *_len 字段补丁已入 tools/hook-batch-2026-12-26.patch，待人工终端 release.py 应用。"
         }
       ],
       "outgoing": [],
@@ -11805,6 +11954,11 @@
           "rev": 2,
           "ts": "2026-12-26T23:26:21",
           "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T00:22:28",
+          "op": "update"
         }
       ]
     },
@@ -11815,7 +11969,7 @@
       "status": "待办",
       "seq": 50,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "",
@@ -11837,7 +11991,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 清理收窄：max_code/sql_max/sql_limit_max/mode_max_slots/audit_max_bytes 已入 LIMITS；剩余 skill/scripts/check_knowledge.py:67 MAX_RANGE_SPAN=1000、py_analysis.py SQL_MAX=4000 等散落上限入 LIMITS（并承接原 T-047 残留），README 补限制表与超限行为，selftest 补超限边界。"
+          "body": "2026-12-26 清理收窄：max_code/sql_max/sql_limit_max/mode_max_slots/audit_max_bytes 已入 LIMITS；剩余 skill/scripts/check_knowledge.py:67 MAX_RANGE_SPAN=1000、py_analysis.py SQL_MAX=4000 等散落上限入 LIMITS（并承接原 T-047 残留），README 补限制表与超限行为，selftest 补超限边界。\n2026-12-27 直写完成：check_knowledge 范围跨度读 limits.knowledge_max_range_span（默认 1000，超限带实际值与上限），限制表文档已补；py_analysis SQL 上限引用 LIMITS 与其余 hook 侧补丁已入 tools/hook-batch-2026-12-26.patch，待人工终端 release.py 应用。"
         }
       ],
       "outgoing": [],
@@ -11891,6 +12045,11 @@
         {
           "rev": 2,
           "ts": "2026-12-26T23:26:22",
+          "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T00:22:29",
           "op": "update"
         }
       ]
@@ -12611,6 +12770,59 @@
           "rev": 3,
           "ts": "2026-12-26T23:07:52",
           "op": "status"
+        }
+      ]
+    },
+    {
+      "id": "T-062",
+      "kind": "todo",
+      "title": "校验脚本 .agov/scripts 的 plan 脚本效应映射与 hook README 同步",
+      "status": "待办",
+      "seq": 62,
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "supersedes": null,
+      "deleted_at": null,
+      "anchor": ".agov/hook/script_effects.py;.agov/hook/README.md",
+      "verify": "",
+      "sections": [
+        {
+          "seq": 1,
+          "kind": "目标",
+          "heading": "目标",
+          "body": "T-037 后目标仓库通过 .agov/scripts/{verify,check_knowledge,check_all}.py 运行校验；当前 .agov/hook/script_effects.py 的 CANONICAL/PRODUCT_RELS 与 _install_spec 目标未登记 .agov/scripts/*，plan 下可能被当未知脚本拒绝，hook README 未说明；需补受保护路径映射并在 selftest 覆盖读/exec 与 install 写面。"
+        },
+        {
+          "seq": 2,
+          "kind": "验收",
+          "heading": "验收",
+          "body": "临时副本给 script_effects.py 增 .agov/scripts/verify.py、check_knowledge.py 只读映射、.agov/scripts/check_all.py 走 _check_all_spec、_install_spec 目标含 .agov/scripts；selftest 107/107、check_consistency；补丁交人工终端 release；hook README 与 references/04 同步。"
+        }
+      ],
+      "outgoing": [],
+      "incoming": [],
+      "mentions": [
+        {
+          "id": "T-037",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "目标",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        }
+      ],
+      "mentioned_by": [],
+      "superseded_by": [],
+      "replacement_heads": [],
+      "supersedes_chain": [],
+      "revs": [
+        {
+          "rev": 1,
+          "ts": "2026-12-27T00:22:07",
+          "op": "create"
         }
       ]
     }
