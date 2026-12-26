@@ -96,9 +96,9 @@
     "total": 130,
     "active": 128,
     "effective": 67,
-    "pending": 4,
-    "todos": 4,
-    "completed": 47,
+    "pending": 3,
+    "todos": 3,
+    "completed": 48,
     "held": 10,
     "held_all": 10,
     "historical": 2,
@@ -111,8 +111,8 @@
     },
     "by_status": {
       "生效": 67,
-      "待办": 4,
-      "已完成": 47,
+      "待办": 3,
+      "已完成": 48,
       "搁置": 10,
       "已废弃": 2
     },
@@ -128,9 +128,9 @@
         "生效": 1
       },
       "todo": {
-        "已完成": 47,
+        "已完成": 48,
         "已废弃": 1,
-        "待办": 4,
+        "待办": 3,
         "搁置": 10
       }
     }
@@ -3500,7 +3500,7 @@
           "seq": 5,
           "kind": "验证记录",
           "heading": "验证记录",
-          "body": "2026-12-27 T-028 WorkBuddy 工具覆盖矩阵（审计 session=fdeefac96bce 及本仓审计汇总）：已触发并 allow：Bash、Read、Write、Edit、Glob、Grep、PS 工具、WebFetch、TaskCreate、TaskUpdate、TaskList、ViewImage、ToolSearch、Agent、DeferExecuteTool、present_files、widget_guidelines、show_widget；plan 下 mcp__agent-mail__GetMe 触发并 deny（R-PLAN-UNKNOWN），build 下 DeferExecuteTool/内层 mcp__agent-mail__GetMe 曾 allow；非治理临时目录运行 WorkBuddy 模板两事件均 rc=0 静默放行；人工终端通配槽 * 与真实 is_internal_continuation 事件未观测（前者需终端、后者 selftest 已覆盖合成分支）；TaskGet/TaskOutput/TaskStop/WebSearch 本会话未触发（未知，不作已覆盖结论）。\n2026-12-27 人工终端通配槽：临时状态下 manual set（build）后 WorkBuddy 适配器 gate 探针 rc=0，通配槽生效；is_internal_continuation 真实事件仍待合成/自然观测。"
+          "body": "2026-12-27 T-028 WorkBuddy 工具覆盖矩阵（审计 session=fdeefac96bce 及本仓审计汇总）：已触发并 allow：Bash、Read、Write、Edit、Glob、Grep、PS 工具、WebFetch、TaskCreate、TaskUpdate、TaskList、ViewImage、ToolSearch、Agent、DeferExecuteTool、present_files、widget_guidelines、show_widget；plan 下 mcp__agent-mail__GetMe 触发并 deny（R-PLAN-UNKNOWN），build 下 DeferExecuteTool/内层 mcp__agent-mail__GetMe 曾 allow；非治理临时目录运行 WorkBuddy 模板两事件均 rc=0 静默放行；人工终端通配槽 * 与真实 is_internal_continuation 事件未观测（前者需终端、后者 selftest 已覆盖合成分支）；TaskGet/TaskOutput/TaskStop/WebSearch 本会话未触发（未知，不作已覆盖结论）。\n2026-12-27 人工终端通配槽：临时状态下 manual set（build）后 WorkBuddy 适配器 gate 探针 rc=0，通配槽生效；is_internal_continuation 真实事件仍待合成/自然观测。\n2026-12-27 内部续跑合成：WorkBuddy 适配器 build 槽 + is_internal_continuation=true 续跑事件 → cont_rc=0、out_bytes=0、slot_unchanged=yes。T-028 完成。"
         }
       ],
       "outgoing": [],
@@ -3546,6 +3546,11 @@
               "section": "验证记录",
               "seq": 5,
               "line": 1
+            },
+            {
+              "section": "验证记录",
+              "seq": 5,
+              "line": 3
             }
           ]
         },
@@ -3586,6 +3591,11 @@
               "section": "验收",
               "seq": 2,
               "line": 1
+            },
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 8
             }
           ]
         }
@@ -3677,6 +3687,11 @@
         {
           "rev": 17,
           "ts": "2026-12-27T01:20:44",
+          "op": "update"
+        },
+        {
+          "rev": 18,
+          "ts": "2026-12-27T01:21:32",
           "op": "update"
         }
       ]
@@ -9702,7 +9717,7 @@
       "id": "T-028",
       "kind": "todo",
       "title": "人工终端应用 WorkBuddy 适配补丁并完成宿主探针",
-      "status": "待办",
+      "status": "已完成",
       "seq": 28,
       "created": "2026-12-24",
       "updated": "2026-12-27",
@@ -9727,7 +9742,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-24 实测证据：WorkBuddy 会话审计记录 host=true、runtime.adapter=workbuddy、会话槽 workbuddy:<session_id>，doctor.py 判定通过（规则指纹 016aeabdae75）；plan 下 R-PLAN-WRITE（Edit 写文件）、R-PLAN-PROTECTED、R-PROTECTED、R-PLAN-SHELL 拒绝均带规则号与 host=true 审计。剩余探针：plan 写拒绝的 stdout reason 含规则号与 hint 且审计保留原始 reason、末词 do 后放行、Agent/DeferExecuteTool/mcp__* 在 plan 被拒、TaskCreate/ViewImage/present_files/show_widget 放行、内部续跑不改写槽、人工终端通配槽、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。P-047 的 README 多设置改动已在工作区，待人工终端提交后 resolve。\n2026-12-25 复核（D-046 分流）：P-047 已 resolve；剩余 WorkBuddy 探针（stdout reason/hint、末词 do 放行、委托工具拒绝、内部续跑、未覆盖工具）依赖新会话实测，保留待办。\n2026-12-26 本机 WorkBuddy 会话补充实测：① 末词 do 后会话槽由 plan 转 build，写工具放行；② plan 下 Bash 被拒时审计 reason 保留原始理由、rule=R-PLAN-SHELL，返回模型的内容含规则号与提示（stdout reason 合并）；③ TaskCreate/TaskUpdate 触发 PreToolUse 并放行（audit tool=TaskCreate/TaskUpdate allow）；④ Agent 放行（tool_kind=delegate，auth=slot），子代理内部 Read 触发 PreToolUse 且沿用父 session 槽（继承 build 模式）；并发另一 WorkBuddy 会话（a5ffab4861a0）独立 plan 槽互不影响。委托类语义以 D-053/D-065 为准（继承父模式），旧验收「Agent/DeferExecuteTool/mcp__* 在 plan 被拒」不再适用；剩余待验：DeferExecuteTool/mcp__* 逐项、ViewImage/present_files/show_widget、人工终端通配槽 *、内部续跑 is_internal_continuation（本会话未出现）、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。\n2026-12-26 并入原 T-056：WorkBuddy 血缘已实测（子代理沿用父会话槽、同 session、无独立 parent_session_id 字段；doctor 矩阵 workbuddy 已实测，补丁见 tools/workbuddy-lineage.patch）；本机探针其余项保持待办。\n2026-12-27 补测（本机 WorkBuddy build 会话，审计 session fdeefac96bce 为证）：ViewImage、ToolSearch、TaskList、DeferExecuteTool、mcp__agent-mail__GetMe 均触发 PreToolUse 且 allow；既有 Bash/Read/Edit/Write/Grep/Glob/Agent/TaskCreate/TaskUpdate/WebFetch/PS 工具已有审计。非治理目录探针：临时空目录 unset CODEBUDDY_PROJECT_DIR 后运行 workbuddy 模板 PreToolUse/UserPromptSubmit 均 rc=0 静默放行（CODEBUDDY_PROJECT_DIR 指向治理仓库时会按该仓库执行 hook，属宿主 project dir 语义）。待补：present_files/show_widget 真机触发、mcp__* 在 plan 的拒绝（需 plan 轮或合成）、人工终端通配槽 *、内部续跑 is_internal_continuation 真实事件、未覆盖工具矩阵回写。\n2026-12-27 plan 轮展示/mcp 真机探针（审计 session=fdeefac96bce）：present_files allow（成功展示 T-028.md）、widget_guidelines allow、show_widget allow（探针组件渲染成功）、DeferExecuteTool allow（委托类继承 plan）；mcp__agent-mail__GetMe 在 plan 被拒 R-PLAN-UNKNOWN（符合预期）。展示/会话类工具放行与 mcp__* 在 plan 拒绝均有真实 host 证据。T-028 剩余两项：人工终端通配槽 * 需终端语义验证；is_internal_continuation 真实续跑事件未观测（selftest 已覆盖分支）。\n2026-12-27 人工终端通配槽 * 验证通过：临时状态执行 mode.py set --msg \"manual probe do\" 输出 build，随后带 WorkBuddy 适配器、无会话槽的临时状态 gate 探针退出码 0（gate_rc=0），manual 通配槽对 WorkBuddy 生效；未触碰真实会话槽。"
+          "body": "2026-12-24 实测证据：WorkBuddy 会话审计记录 host=true、runtime.adapter=workbuddy、会话槽 workbuddy:<session_id>，doctor.py 判定通过（规则指纹 016aeabdae75）；plan 下 R-PLAN-WRITE（Edit 写文件）、R-PLAN-PROTECTED、R-PROTECTED、R-PLAN-SHELL 拒绝均带规则号与 host=true 审计。剩余探针：plan 写拒绝的 stdout reason 含规则号与 hint 且审计保留原始 reason、末词 do 后放行、Agent/DeferExecuteTool/mcp__* 在 plan 被拒、TaskCreate/ViewImage/present_files/show_widget 放行、内部续跑不改写槽、人工终端通配槽、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。P-047 的 README 多设置改动已在工作区，待人工终端提交后 resolve。\n2026-12-25 复核（D-046 分流）：P-047 已 resolve；剩余 WorkBuddy 探针（stdout reason/hint、末词 do 放行、委托工具拒绝、内部续跑、未覆盖工具）依赖新会话实测，保留待办。\n2026-12-26 本机 WorkBuddy 会话补充实测：① 末词 do 后会话槽由 plan 转 build，写工具放行；② plan 下 Bash 被拒时审计 reason 保留原始理由、rule=R-PLAN-SHELL，返回模型的内容含规则号与提示（stdout reason 合并）；③ TaskCreate/TaskUpdate 触发 PreToolUse 并放行（audit tool=TaskCreate/TaskUpdate allow）；④ Agent 放行（tool_kind=delegate，auth=slot），子代理内部 Read 触发 PreToolUse 且沿用父 session 槽（继承 build 模式）；并发另一 WorkBuddy 会话（a5ffab4861a0）独立 plan 槽互不影响。委托类语义以 D-053/D-065 为准（继承父模式），旧验收「Agent/DeferExecuteTool/mcp__* 在 plan 被拒」不再适用；剩余待验：DeferExecuteTool/mcp__* 逐项、ViewImage/present_files/show_widget、人工终端通配槽 *、内部续跑 is_internal_continuation（本会话未出现）、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。\n2026-12-26 并入原 T-056：WorkBuddy 血缘已实测（子代理沿用父会话槽、同 session、无独立 parent_session_id 字段；doctor 矩阵 workbuddy 已实测，补丁见 tools/workbuddy-lineage.patch）；本机探针其余项保持待办。\n2026-12-27 补测（本机 WorkBuddy build 会话，审计 session fdeefac96bce 为证）：ViewImage、ToolSearch、TaskList、DeferExecuteTool、mcp__agent-mail__GetMe 均触发 PreToolUse 且 allow；既有 Bash/Read/Edit/Write/Grep/Glob/Agent/TaskCreate/TaskUpdate/WebFetch/PS 工具已有审计。非治理目录探针：临时空目录 unset CODEBUDDY_PROJECT_DIR 后运行 workbuddy 模板 PreToolUse/UserPromptSubmit 均 rc=0 静默放行（CODEBUDDY_PROJECT_DIR 指向治理仓库时会按该仓库执行 hook，属宿主 project dir 语义）。待补：present_files/show_widget 真机触发、mcp__* 在 plan 的拒绝（需 plan 轮或合成）、人工终端通配槽 *、内部续跑 is_internal_continuation 真实事件、未覆盖工具矩阵回写。\n2026-12-27 plan 轮展示/mcp 真机探针（审计 session=fdeefac96bce）：present_files allow（成功展示 T-028.md）、widget_guidelines allow、show_widget allow（探针组件渲染成功）、DeferExecuteTool allow（委托类继承 plan）；mcp__agent-mail__GetMe 在 plan 被拒 R-PLAN-UNKNOWN（符合预期）。展示/会话类工具放行与 mcp__* 在 plan 拒绝均有真实 host 证据。T-028 剩余两项：人工终端通配槽 * 需终端语义验证；is_internal_continuation 真实续跑事件未观测（selftest 已覆盖分支）。\n2026-12-27 人工终端通配槽 * 验证通过：临时状态执行 mode.py set --msg \"manual probe do\" 输出 build，随后带 WorkBuddy 适配器、无会话槽的临时状态 gate 探针退出码 0（gate_rc=0），manual 通配槽对 WorkBuddy 生效；未触碰真实会话槽。\n2026-12-27 内部续跑合成验证通过（人工终端临时状态，未触碰真实会话）：WorkBuddy 适配器先写入 build 槽后发 is_internal_continuation=true 的续跑事件，结果 cont_rc=0、out_bytes=0（无上下文输出）、slot_unchanged=yes（槽未改写）。至此 T-028 各探针均有证据：写/读会话工具、plan 写拒绝与 stdout reason/hint、末词 do 放行、TaskCreate/TaskUpdate、ViewImage/ToolSearch/TaskList/DeferExecuteTool/present_files/widget_guidelines/show_widget 放行、mcp__* 在 plan 拒 R-PLAN-UNKNOWN、Agent 继承父槽、并发会话隔离、人工终端通配槽 *（gate_rc=0）、非治理目录静默放行、内部续跑不改槽不输出；未触发工具（TaskGet/TaskOutput/TaskStop/WebSearch）已在 D-039 矩阵标未知。本项完成。"
         }
       ],
       "outgoing": [],
@@ -9741,6 +9756,11 @@
               "section": "验收",
               "seq": 2,
               "line": 1
+            },
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 8
             }
           ]
         },
@@ -9808,6 +9828,11 @@
               "section": "验证记录",
               "seq": 5,
               "line": 1
+            },
+            {
+              "section": "验证记录",
+              "seq": 5,
+              "line": 3
             }
           ]
         },
@@ -9928,6 +9953,16 @@
           "rev": 15,
           "ts": "2026-12-27T01:20:44",
           "op": "update"
+        },
+        {
+          "rev": 16,
+          "ts": "2026-12-27T01:21:31",
+          "op": "update"
+        },
+        {
+          "rev": 17,
+          "ts": "2026-12-27T01:21:32",
+          "op": "status"
         }
       ]
     },
