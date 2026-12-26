@@ -96,9 +96,9 @@
     "total": 130,
     "active": 128,
     "effective": 67,
-    "pending": 5,
-    "todos": 5,
-    "completed": 46,
+    "pending": 4,
+    "todos": 4,
+    "completed": 47,
     "held": 10,
     "held_all": 10,
     "historical": 2,
@@ -111,8 +111,8 @@
     },
     "by_status": {
       "生效": 67,
-      "待办": 5,
-      "已完成": 46,
+      "待办": 4,
+      "已完成": 47,
       "搁置": 10,
       "已废弃": 2
     },
@@ -128,9 +128,9 @@
         "生效": 1
       },
       "todo": {
-        "已完成": 46,
+        "已完成": 47,
         "已废弃": 1,
-        "待办": 5,
+        "待办": 4,
         "搁置": 10
       }
     }
@@ -5521,7 +5521,7 @@
       "status": "生效",
       "seq": 59,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": ".agov/hook/shell_lex.py;.agov/hook/cmd_policy.py;.agov/hook/mode.py;.agov/hook/script_effects.py;.agov/hook/gate.py;.agov/docs/ai_doc.py;skill/scripts/check_knowledge.py;skill/scripts/check_all.py;tools/package.py",
@@ -5549,7 +5549,7 @@
           "seq": 4,
           "kind": "验证",
           "heading": "验证",
-          "body": "验证档 T1：规则层补丁在应用后的临时副本验证 selftest.py 107/107（扩展 34/70/71）、selftest_docs.py 42/42（新增 42、扩展 31）、check_consistency.py、build_whatis.py --check（重建页面）、ai_doc.py check --verify、tools/ci.py 全通过；真实仓库由人工终端运行 py -3 tools/release.py 应用补丁并重建产物/更新宿主/提交推送。验证覆盖：PowerShell 括号/属性/方法调用反例、plan 例外一致性与纯问答注入、git 显式/全量/已暂存/失败四类、remap-anchor 预览/前缀/幂等/导出同步、scope 零匹配、checks tier manual 与 --include-manual；未覆盖：下游 fall 升级后的真实回归（记 T-039）。"
+          "body": "验证档 T1：规则层补丁在应用后的临时副本验证 selftest.py 107/107（扩展 34/70/71）、selftest_docs.py 42/42（新增 42、扩展 31）、check_consistency.py、build_whatis.py --check（重建页面）、ai_doc.py check --verify、tools/ci.py 全通过；真实仓库由人工终端运行 py -3 tools/release.py 应用补丁并重建产物/更新宿主/提交推送。验证覆盖：PowerShell 括号/属性/方法调用反例、plan 例外一致性与纯问答注入、git 显式/全量/已暂存/失败四类、remap-anchor 预览/前缀/幂等/导出同步、scope 零匹配、checks tier manual 与 --include-manual；未覆盖：下游 fall 升级后的真实回归（记 T-039）。\n2026-12-27 fall 升级后回归（T-039）：plan 括号只读命令 (Get-ChildItem . | Select-Object -First 1).Count 经 PS 工具执行 allow（输出 1）；plan 注入含 pending.py add --kind proposed 唯一例外；git add 受保护路径被拒 R-GIT-PROTECTED；check_knowledge --strict 全通过；fall 无 checks.json/docs.db 故 tier=manual/remap-anchor 记 N/A；未见 ParseFailed/recycle-bin 噪音；doctor 通过且审计含 runtime/tool_use_id/hook_elapsed_ms。"
         }
       ],
       "outgoing": [],
@@ -5563,6 +5563,11 @@
               "section": "验证",
               "seq": 4,
               "line": 1
+            },
+            {
+              "section": "验证",
+              "seq": 4,
+              "line": 2
             }
           ]
         }
@@ -5581,6 +5586,11 @@
           "rev": 2,
           "ts": "2026-12-26T18:14:22",
           "op": "status"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T01:16:55",
+          "op": "update"
         }
       ]
     },
@@ -11171,7 +11181,7 @@
       "id": "T-039",
       "kind": "todo",
       "title": "下游 fall 升级后回归 2026-12-26 二次反馈项（括号只读/remap-anchor/checks tier/git 护栏）",
-      "status": "待办",
+      "status": "已完成",
       "seq": 39,
       "created": "2026-12-26",
       "updated": "2026-12-27",
@@ -11196,7 +11206,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 承接：并入原 T-034/T-035 的下游 fall 升级验证——doctor --denies --group 读两代审计且误拒候选可用、只读白名单误拒候选归零。\n2026-12-27 fall 升级后回归（部分）：verify.py 31/31、check_knowledge --strict 全通过；UPSTREAM 已记 2026-12-26→2026-12-27；fall 无 .agov/checks.json 与 docs.db（checks tier/remap-anchor 记 N/A）。剩余：plan 括号只读、纯问答 pending 例外注入、git add 护栏、ParseFailed 噪音需在 fall 的 WorkBuddy 会话或人工终端实测（agent 上下文调用 fall 的 hook 脚本被 R-PROTECTED 拦），未关。"
+          "body": "2026-12-26 承接：并入原 T-034/T-035 的下游 fall 升级验证——doctor --denies --group 读两代审计且误拒候选可用、只读白名单误拒候选归零。\n2026-12-27 fall 升级后回归（部分）：verify.py 31/31、check_knowledge --strict 全通过；UPSTREAM 已记 2026-12-26→2026-12-27；fall 无 .agov/checks.json 与 docs.db（checks tier/remap-anchor 记 N/A）。剩余：plan 括号只读、纯问答 pending 例外注入、git add 护栏、ParseFailed 噪音需在 fall 的 WorkBuddy 会话或人工终端实测（agent 上下文调用 fall 的 hook 脚本被 R-PROTECTED 拦），未关。\n2026-12-27 fall 升级后回归完成：① plan 下用 PS 工具执行 (Get-ChildItem . | Select-Object -First 1).Count 得 allow（审计 mode=plan decision=allow rule 空，输出 1）；② plan 系统提示含唯一写例外 pending.py add --kind proposed；③ check_knowledge --strict 全通过，fall 无 docs.db 故 remap-anchor 记 N/A；④ fall 无 checks.json，tier=manual 记 N/A；⑤ build 下 git add 受保护路径被拒 R-GIT-PROTECTED（审计 mode=build decision=deny）；全量暂存未在 fall 直接测、由框架 selftest 覆盖；⑥ 未见 ParseFailed/recycle-bin 噪音。doctor 判定通过，审计 1127 条且 runtime/tool_use_id/hook_elapsed_ms 字段在位。env 探测被 R-PLAN-SHELL 拒属预期。本项完成。"
         }
       ],
       "outgoing": [],
@@ -11234,6 +11244,11 @@
               "section": "验证",
               "seq": 4,
               "line": 1
+            },
+            {
+              "section": "验证",
+              "seq": 4,
+              "line": 2
             }
           ]
         },
@@ -11289,6 +11304,16 @@
           "rev": 3,
           "ts": "2026-12-27T01:12:59",
           "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T01:16:54",
+          "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-27T01:16:54",
+          "op": "status"
         }
       ]
     },
