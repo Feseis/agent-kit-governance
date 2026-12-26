@@ -1,6 +1,6 @@
 --- a/.agov/hook/selftest.py
 +++ b/.agov/hook/selftest.py
-@@ -12,6 +12,7 @@
+@@ -12,5 +12,6 @@
  import json
  import os
 +import shutil
