@@ -93,11 +93,11 @@
     }
   },
   "stats": {
-    "total": 126,
-    "active": 124,
+    "total": 127,
+    "active": 125,
     "effective": 67,
-    "pending": 24,
-    "todos": 24,
+    "pending": 25,
+    "todos": 25,
     "completed": 24,
     "held": 9,
     "held_all": 9,
@@ -107,11 +107,11 @@
       "decision": 65,
       "manual": 2,
       "spec": 1,
-      "todo": 58
+      "todo": 59
     },
     "by_status": {
       "生效": 67,
-      "待办": 24,
+      "待办": 25,
       "已完成": 24,
       "搁置": 9,
       "已废弃": 2
@@ -130,7 +130,7 @@
       "todo": {
         "已完成": 24,
         "已废弃": 1,
-        "待办": 24,
+        "待办": 25,
         "搁置": 9
       }
     }
@@ -3466,7 +3466,7 @@
       "status": "生效",
       "seq": 39,
       "created": "2026-12-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "skill/scripts/install.py;skill/scripts/_installation.py;skill/assets/hooks/workbuddy.json;skill/references/02-宿主接入.md;.agov/hook/_common.py;.agov/hook/mode.py;.agov/hook/gate.py;.agov/hook/doctor.py;.agov/hook/selftest.py;.agov/hook/README.md",
@@ -3488,7 +3488,7 @@
           "seq": 3,
           "kind": "边界",
           "heading": "边界",
-          "body": "WorkBuddy 宿主对 hook 超时/启动失败会阻断工具，但脚本非 0/非 2 退出或宿主内部异常时可能 fail-open（脚本自身仍 fail-closed 退出码 2），不能把 hook 当沙箱；`PreToolUse` 工具覆盖需按 `.agov/hook/README.md`「宿主工具覆盖检查」逐项探针，未覆盖工具靠宿主沙箱/审批兜底。`verify.py` 当前按 `.trae`/`.codex` 自动识别，WorkBuddy 以新会话探针与 `doctor.py` 记录为准。用户级 hooks 对所有项目生效：模板按 Git 根目录探测脚本，非 agent-governance 仓库静默放行；用户级写入不在仓库事务日志内，首次写入前已备份 `.bak-*`，回滚用备份或删 `hooks` 键。规则层改动位于受保护路径：`tools/workbuddy-adapter.patch` 已应用；用户级配置修正（doctor 检测与提示、README、selftest 用例 107）以 `tools/workbuddy-user-settings.patch` 交接，本仓库 `.codebuddy/settings.json`（旧项目级）待人工终端删除。计数不变：selftest 107/107、文档回归 34/34。"
+          "body": "WorkBuddy 宿主对 hook 超时/启动失败会阻断工具，但脚本非 0/非 2 退出或宿主内部异常时可能 fail-open（脚本自身仍 fail-closed 退出码 2），不能把 hook 当沙箱；`PreToolUse` 工具覆盖需按 `.agov/hook/README.md`「宿主工具覆盖检查」逐项探针，未覆盖工具靠宿主沙箱/审批兜底。`verify.py` 当前按 `.trae`/`.codex` 自动识别，WorkBuddy 以新会话探针与 `doctor.py` 记录为准。用户级 hooks 对所有项目生效：模板按 Git 根目录探测脚本，非 agent-governance 仓库静默放行；用户级写入不在仓库事务日志内，首次写入前已备份 `.bak-*`，回滚用备份或删 `hooks` 键。规则层改动位于受保护路径：`tools/workbuddy-adapter.patch` 已应用；用户级配置修正（doctor 检测与提示、README、selftest 用例 107）以 `tools/workbuddy-user-settings.patch` 交接，本仓库 `.codebuddy/settings.json`（旧项目级）待人工终端删除。计数不变：selftest 107/107、文档回归 34/34。\n2026-12-26 复核：委托类工具（Agent/DeferExecuteTool/mcp__*）已按 D-053/D-065 改为继承父会话模式放行，T-028 旧验收「在 plan 被拒」不再适用；WorkBuddy 子代理内部工具调用触发 PreToolUse 并沿用父 session 槽（见 T-056）。"
         },
         {
           "seq": 4,
@@ -3501,13 +3501,51 @@
       "incoming": [],
       "mentions": [
         {
+          "id": "D-053",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "边界",
+              "seq": 3,
+              "line": 2
+            }
+          ]
+        },
+        {
+          "id": "D-065",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "边界",
+              "seq": 3,
+              "line": 2
+            }
+          ]
+        },
+        {
           "id": "T-028",
           "origin": "mention",
           "evidence": [
             {
+              "section": "边界",
+              "seq": 3,
+              "line": 2
+            },
+            {
               "section": "人工终端交接",
               "seq": 4,
               "line": 7
+            }
+          ]
+        },
+        {
+          "id": "T-056",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "边界",
+              "seq": 3,
+              "line": 2
             }
           ]
         }
@@ -3614,6 +3652,11 @@
           "rev": 14,
           "ts": "2026-12-25T12:45:45",
           "op": "status"
+        },
+        {
+          "rev": 15,
+          "ts": "2026-12-26T22:36:44",
+          "op": "update"
         }
       ]
     },
@@ -5100,6 +5143,17 @@
       ],
       "mentioned_by": [
         {
+          "id": "D-039",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "边界",
+              "seq": 3,
+              "line": 2
+            }
+          ]
+        },
+        {
           "id": "D-064",
           "origin": "mention",
           "evidence": [
@@ -5107,6 +5161,17 @@
               "section": "决策",
               "seq": 2,
               "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-028",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 3
             }
           ]
         },
@@ -5924,7 +5989,30 @@
           ]
         }
       ],
-      "mentioned_by": [],
+      "mentioned_by": [
+        {
+          "id": "D-039",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "边界",
+              "seq": 3,
+              "line": 2
+            }
+          ]
+        },
+        {
+          "id": "T-028",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 3
+            }
+          ]
+        }
+      ],
       "superseded_by": [],
       "replacement_heads": [],
       "supersedes_chain": [],
@@ -9425,7 +9513,7 @@
       "status": "待办",
       "seq": 28,
       "created": "2026-12-24",
-      "updated": "2026-12-25",
+      "updated": "2026-12-26",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "skill/assets/hooks/workbuddy.json;skill/references/02-宿主接入.md;.agov/hook/_common.py;.agov/hook/mode.py;.agov/hook/gate.py;.agov/hook/doctor.py;.agov/hook/selftest.py;skill/scripts/install.py",
@@ -9447,7 +9535,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-24 实测证据：WorkBuddy 会话审计记录 host=true、runtime.adapter=workbuddy、会话槽 workbuddy:<session_id>，doctor.py 判定通过（规则指纹 016aeabdae75）；plan 下 R-PLAN-WRITE（Edit 写文件）、R-PLAN-PROTECTED、R-PROTECTED、R-PLAN-SHELL 拒绝均带规则号与 host=true 审计。剩余探针：plan 写拒绝的 stdout reason 含规则号与 hint 且审计保留原始 reason、末词 do 后放行、Agent/DeferExecuteTool/mcp__* 在 plan 被拒、TaskCreate/ViewImage/present_files/show_widget 放行、内部续跑不改写槽、人工终端通配槽、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。P-047 的 README 多设置改动已在工作区，待人工终端提交后 resolve。\n2026-12-25 复核（D-046 分流）：P-047 已 resolve；剩余 WorkBuddy 探针（stdout reason/hint、末词 do 放行、委托工具拒绝、内部续跑、未覆盖工具）依赖新会话实测，保留待办。"
+          "body": "2026-12-24 实测证据：WorkBuddy 会话审计记录 host=true、runtime.adapter=workbuddy、会话槽 workbuddy:<session_id>，doctor.py 判定通过（规则指纹 016aeabdae75）；plan 下 R-PLAN-WRITE（Edit 写文件）、R-PLAN-PROTECTED、R-PROTECTED、R-PLAN-SHELL 拒绝均带规则号与 host=true 审计。剩余探针：plan 写拒绝的 stdout reason 含规则号与 hint 且审计保留原始 reason、末词 do 后放行、Agent/DeferExecuteTool/mcp__* 在 plan 被拒、TaskCreate/ViewImage/present_files/show_widget 放行、内部续跑不改写槽、人工终端通配槽、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。P-047 的 README 多设置改动已在工作区，待人工终端提交后 resolve。\n2026-12-25 复核（D-046 分流）：P-047 已 resolve；剩余 WorkBuddy 探针（stdout reason/hint、末词 do 放行、委托工具拒绝、内部续跑、未覆盖工具）依赖新会话实测，保留待办。\n2026-12-26 本机 WorkBuddy 会话补充实测：① 末词 do 后会话槽由 plan 转 build，写工具放行；② plan 下 Bash 被拒时审计 reason 保留原始理由、rule=R-PLAN-SHELL，返回模型的内容含规则号与提示（stdout reason 合并）；③ TaskCreate/TaskUpdate 触发 PreToolUse 并放行（audit tool=TaskCreate/TaskUpdate allow）；④ Agent 放行（tool_kind=delegate，auth=slot），子代理内部 Read 触发 PreToolUse 且沿用父 session 槽（继承 build 模式）；并发另一 WorkBuddy 会话（a5ffab4861a0）独立 plan 槽互不影响。委托类语义以 D-053/D-065 为准（继承父模式），旧验收「Agent/DeferExecuteTool/mcp__* 在 plan 被拒」不再适用；剩余待验：DeferExecuteTool/mcp__* 逐项、ViewImage/present_files/show_widget、人工终端通配槽 *、内部续跑 is_internal_continuation（本会话未出现）、未覆盖工具逐项探针、非 agent-governance 仓库静默放行。"
         }
       ],
       "outgoing": [],
@@ -9474,6 +9562,28 @@
               "line": 2
             }
           ]
+        },
+        {
+          "id": "D-053",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "id": "D-065",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 3
+            }
+          ]
         }
       ],
       "mentioned_by": [
@@ -9481,6 +9591,11 @@
           "id": "D-039",
           "origin": "mention",
           "evidence": [
+            {
+              "section": "边界",
+              "seq": 3,
+              "line": 2
+            },
             {
               "section": "人工终端交接",
               "seq": 4,
@@ -9579,6 +9694,11 @@
         {
           "rev": 10,
           "ts": "2026-12-25T13:02:05",
+          "op": "update"
+        },
+        {
+          "rev": 11,
+          "ts": "2026-12-26T22:36:43",
           "op": "update"
         }
       ]
@@ -11626,12 +11746,29 @@
           "kind": "验收",
           "heading": "验收",
           "body": "待明确（由挂起项 P-020 转正，需补充可验收标准）"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-26 WorkBuddy 实测（本机 WorkBuddy 会话，审计与 modes 槽证据）：子代理（Agent 派发 agent-9fa69144）内 Read 调用触发 PreToolUse，审计 session=af2cd084b40c 与父会话同一 session_id、无独立子槽，mode=build 随父槽；audit runtime 无 agent_id/agent_type/parent_session_id 字段；模板只订阅 UserPromptSubmit/PreToolUse，未订阅 SubagentStart/PostToolUse，相关事件字段不可见。结论：WorkBuddy 子代理调用沿用父会话槽（继承父模式，有会话标识血缘，但无独立 parent_session_id 传递字段）；doctor 矩阵 workbuddy 行改「已实测」的补丁见 tools/workbuddy-lineage.patch（doctor.py+selftest.py，临时副本应用后 selftest 107/107），待人工终端 git apply 后 release.py。剩余：codex、trae 两宿主未探。"
         }
       ],
       "outgoing": [],
       "incoming": [],
       "mentions": [],
       "mentioned_by": [
+        {
+          "id": "D-039",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "边界",
+              "seq": 3,
+              "line": 2
+            }
+          ]
+        },
         {
           "id": "M-002",
           "origin": "mention",
@@ -11652,6 +11789,11 @@
           "rev": 1,
           "ts": "2026-12-26T21:54:19",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-26T22:36:41",
+          "op": "update"
         }
       ]
     },
@@ -11761,6 +11903,47 @@
         {
           "rev": 1,
           "ts": "2026-12-26T22:30:46",
+          "op": "create"
+        }
+      ]
+    },
+    {
+      "id": "T-059",
+      "kind": "todo",
+      "title": "人工终端应用 workbuddy-lineage 补丁并重建产物",
+      "status": "待办",
+      "seq": 59,
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "supersedes": null,
+      "deleted_at": null,
+      "anchor": "tools/workbuddy-lineage.patch",
+      "verify": "",
+      "sections": [
+        {
+          "seq": 1,
+          "kind": "目标",
+          "heading": "目标",
+          "body": "人工终端在源仓库执行 git apply tools/workbuddy-lineage.patch（doctor 矩阵 workbuddy 行改已实测、selftest 断言同步），随后 py -3 tools/release.py 校验、重建产物并推送。"
+        },
+        {
+          "seq": 2,
+          "kind": "验收",
+          "heading": "验收",
+          "body": "git apply 成功（无冲突，补丁来自本仓库工作树）；py -3 .agov/hook/selftest.py 107/107（已在临时副本预验）；py -3 tools/ci.py 全过；doctor 输出多代理行 workbuddy=已实测；补丁应用后按 release.py 流程清理。"
+        }
+      ],
+      "outgoing": [],
+      "incoming": [],
+      "mentions": [],
+      "mentioned_by": [],
+      "superseded_by": [],
+      "replacement_heads": [],
+      "supersedes_chain": [],
+      "revs": [
+        {
+          "rev": 1,
+          "ts": "2026-12-26T22:37:03",
           "op": "create"
         }
       ]

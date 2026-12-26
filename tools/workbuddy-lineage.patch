@@ -1,0 +1,28 @@
+--- a/.agov/hook/doctor.py
++++ b/.agov/hook/doctor.py
+@@ -84,7 +84,7 @@
+ MULTIAGENT_MATRIX = (
+     ("pi", "已实测", "env AGENT_GOVERNANCE_SESSION_ID → parent_session_id → delegated 槽"),
+     ("codex", "待探针", "存在 SubagentStart 事件；父会话/子代理标识字段未知"),
+-    ("workbuddy", "待探针", "模板仅 UserPromptSubmit/PreToolUse；父子血缘字段未知"),
++    ("workbuddy", "已实测", "子代理工具调用触发 PreToolUse 并沿用父 session 槽（继承父模式，无独立子槽）；事件无 parent_session_id/agent_id 字段，模板未订阅 SubagentStart"),
+     ("trae", "待探针", "模板缺 SubagentStart/PostToolUse；父子血缘字段未知"),
+ )
+ 
+--- a/.agov/hook/selftest.py
++++ b/.agov/hook/selftest.py
+@@ -3371,11 +3371,12 @@
+     event = {"session_id": "host-session", "turn_id": "turn", "tool_use_id": "call",
+              "hook_event_name": "PreToolUse", "tool_name": "Bash"}
+     eq(C.codex_scope(event, "PreToolUse"), ("codex:host-session", "turn"))
+-    # 四宿主多代理血缘矩阵：pi 已实测；其余标待探针，不推断（D-065/T-053）
++    # 四宿主多代理血缘矩阵：pi/workbuddy 已实测；其余标待探针，不推断（D-065/T-053/T-056）
+     matrix = {h: st for h, st, _ in doctor.multiagent_matrix()}
+     eq(set(matrix), {"pi", "codex", "workbuddy", "trae"}, "矩阵覆盖四宿主")
+     eq(matrix.get("pi"), "已实测", "pi 已实测")
+-    for host in ("codex", "workbuddy", "trae"):
++    eq(matrix.get("workbuddy"), "已实测", "workbuddy 已实测")
++    for host in ("codex", "trae"):
+         eq(matrix.get(host), "待探针", "%s 待探针" % host)
+     eq(C.codex_scope({**event, "turn_id": ""}, "PreToolUse"), ("", ""))
+     with patch.dict(os.environ, {"AGENT_GOVERNANCE_HOST": "1", "AGENT_GOVERNANCE_ADAPTER": "codex"}):
