@@ -96,9 +96,9 @@
     "total": 130,
     "active": 128,
     "effective": 67,
-    "pending": 6,
-    "todos": 6,
-    "completed": 45,
+    "pending": 5,
+    "todos": 5,
+    "completed": 46,
     "held": 10,
     "held_all": 10,
     "historical": 2,
@@ -111,8 +111,8 @@
     },
     "by_status": {
       "生效": 67,
-      "待办": 6,
-      "已完成": 45,
+      "待办": 5,
+      "已完成": 46,
       "搁置": 10,
       "已废弃": 2
     },
@@ -128,9 +128,9 @@
         "生效": 1
       },
       "todo": {
-        "已完成": 45,
+        "已完成": 46,
         "已废弃": 1,
-        "待办": 6,
+        "待办": 5,
         "搁置": 10
       }
     }
@@ -5717,7 +5717,7 @@
           "seq": 3,
           "kind": "验证",
           "heading": "验证",
-          "body": "T3：临时空目标与已装目标实测 agov.pyz（全新安装写齐 .agov/.trae/.codex/.pi/AGENTS.md 并输出对齐指令；重跑走升级、0 文件复制、保留 AGENTS.md 与 knowledge）；tools/ci.py 含 zipapp 冒烟与 SNAPSHOT/verify 30/30 全通过；真实 Release 附件待首次 tag 推送后验证（T-041）。\n2026-12-27 T-041 发布链路实测（进行中）：Release v2026-12-27 页面存在；latest/download/agov.pyz 下载 200（580758B，sha256 前缀 74987b324367b314）；临时目标新装/升级 rc=0，AGENTS.md 与 .agov/knowledge 保留、UPSTREAM 本次更新行存在；verify 25/27（新装骨架 AGENTS 占位符 2 项未过，待已填目标复跑）。"
+          "body": "T3：临时空目标与已装目标实测 agov.pyz（全新安装写齐 .agov/.trae/.codex/.pi/AGENTS.md 并输出对齐指令；重跑走升级、0 文件复制、保留 AGENTS.md 与 knowledge）；tools/ci.py 含 zipapp 冒烟与 SNAPSHOT/verify 30/30 全通过；真实 Release 附件待首次 tag 推送后验证（T-041）。\n2026-12-27 T-041 发布链路实测（进行中）：Release v2026-12-27 页面存在；latest/download/agov.pyz 下载 200（580758B，sha256 前缀 74987b324367b314）；临时目标新装/升级 rc=0，AGENTS.md 与 .agov/knowledge 保留、UPSTREAM 本次更新行存在；verify 25/27（新装骨架 AGENTS 占位符 2 项未过，待已填目标复跑）。\n2026-12-27 fall 已升级到新版：verify.py 31/31 通过、check_knowledge --strict 全通过、UPSTREAM 记 2026-12-26→2026-12-27；agov.pyz latest 下载 200（580758B）与临时新装/升级通过，T-041 收口。"
         }
       ],
       "outgoing": [],
@@ -5736,6 +5736,11 @@
               "section": "验证",
               "seq": 3,
               "line": 2
+            },
+            {
+              "section": "验证",
+              "seq": 3,
+              "line": 3
             }
           ]
         }
@@ -5771,6 +5776,11 @@
           "rev": 3,
           "ts": "2026-12-27T00:58:15",
           "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T01:13:00",
+          "op": "update"
         }
       ]
     },
@@ -5803,12 +5813,24 @@
           "seq": 3,
           "kind": "验证",
           "heading": "验证",
-          "body": "T3：agov.pyz 全新安装输出「【贴给 AI 的对齐指令】」；重跑 UPSTREAM.md 出现「本次更新」行、INSTALLATION.json 出现 package_version/previous_version；ci.py 断言 UPSTREAM 不含临时解包目录路径；check_consistency.py 守卫 UPSTREAM 模板占位符。\n2026-12-27 agov.pyz 单文件安装器下载实测：GitHub latest/download 200，580758B；临时目标安装与升级 rc=0，.agov/scripts 就位、AGENTS.md/knowledge 保留、UPSTREAM 更新行可见；verify 25/27（骨架 AGENTS 占位符未过），待已填 AGENTS 目标复验。"
+          "body": "T3：agov.pyz 全新安装输出「【贴给 AI 的对齐指令】」；重跑 UPSTREAM.md 出现「本次更新」行、INSTALLATION.json 出现 package_version/previous_version；ci.py 断言 UPSTREAM 不含临时解包目录路径；check_consistency.py 守卫 UPSTREAM 模板占位符。\n2026-12-27 agov.pyz 单文件安装器下载实测：GitHub latest/download 200，580758B；临时目标安装与升级 rc=0，.agov/scripts 就位、AGENTS.md/knowledge 保留、UPSTREAM 更新行可见；verify 25/27（骨架 AGENTS 占位符未过），待已填 AGENTS 目标复验。\n2026-12-27 fall 升级后 verify 31/31 与 check_knowledge 全通过，确认 agov.pyz/新版产物安装链路正常，T-041 已完成。"
         }
       ],
       "outgoing": [],
       "incoming": [],
-      "mentions": [],
+      "mentions": [
+        {
+          "id": "T-041",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "验证",
+              "seq": 3,
+              "line": 3
+            }
+          ]
+        }
+      ],
       "mentioned_by": [
         {
           "id": "T-041",
@@ -5834,6 +5856,11 @@
         {
           "rev": 2,
           "ts": "2026-12-27T00:58:16",
+          "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T01:13:01",
           "op": "update"
         }
       ]
@@ -11147,7 +11174,7 @@
       "status": "待办",
       "seq": 39,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": ".agov/hook/cmd_policy.py;.agov/hook/gate.py;.agov/docs/ai_doc.py",
@@ -11169,7 +11196,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 承接：并入原 T-034/T-035 的下游 fall 升级验证——doctor --denies --group 读两代审计且误拒候选可用、只读白名单误拒候选归零。"
+          "body": "2026-12-26 承接：并入原 T-034/T-035 的下游 fall 升级验证——doctor --denies --group 读两代审计且误拒候选可用、只读白名单误拒候选归零。\n2026-12-27 fall 升级后回归（部分）：verify.py 31/31、check_knowledge --strict 全通过；UPSTREAM 已记 2026-12-26→2026-12-27；fall 无 .agov/checks.json 与 docs.db（checks tier/remap-anchor 记 N/A）。剩余：plan 括号只读、纯问答 pending 例外注入、git add 护栏、ParseFailed 噪音需在 fall 的 WorkBuddy 会话或人工终端实测（agent 上下文调用 fall 的 hook 脚本被 R-PROTECTED 拦），未关。"
         }
       ],
       "outgoing": [],
@@ -11257,6 +11284,11 @@
           "rev": 2,
           "ts": "2026-12-26T23:25:30",
           "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T01:12:59",
+          "op": "update"
         }
       ]
     },
@@ -11310,7 +11342,7 @@
       "id": "T-041",
       "kind": "todo",
       "title": "首次 release workflow 验证：推 v* tag 后 Actions 产出 agov.pyz 附件可下载",
-      "status": "待办",
+      "status": "已完成",
       "seq": 41,
       "created": "2026-12-26",
       "updated": "2026-12-27",
@@ -11335,7 +11367,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-27 release 已推送 tag v2026-12-27；待 GitHub Actions 产出 agov.pyz 与下载验证（外部条件）。\n2026-12-27 实测：GitHub Release v2026-12-27 页面存在；releases/latest/download/agov.pyz 下载 HTTP 200（580758 字节，zipapp #!）；%TEMP% 临时目标新装与升级均 rc=0，.agov/scripts 5 脚本就位，AGENTS.md 标记与 .agov/knowledge 文件保留，.agov/UPSTREAM.md 含本次更新行；verify 25/27（新装骨架 AGENTS 未填占位符导致 2 项未过，待已填 AGENTS 目标复跑）。未碰 fall。"
+          "body": "2026-12-27 release 已推送 tag v2026-12-27；待 GitHub Actions 产出 agov.pyz 与下载验证（外部条件）。\n2026-12-27 实测：GitHub Release v2026-12-27 页面存在；releases/latest/download/agov.pyz 下载 HTTP 200（580758 字节，zipapp #!）；%TEMP% 临时目标新装与升级均 rc=0，.agov/scripts 5 脚本就位，AGENTS.md 标记与 .agov/knowledge 文件保留，.agov/UPSTREAM.md 含本次更新行；verify 25/27（新装骨架 AGENTS 未填占位符导致 2 项未过，待已填 AGENTS 目标复跑）。未碰 fall。\n2026-12-27 fall 升级后实测收口：fall 根 .agov/scripts/verify.py --target . 31/31 通过（含两套自检 107/107、46/46）；check_knowledge --strict 全通过；UPSTREAM 记 2026-12-26→2026-12-27 更新行；.agov/scripts 5 脚本就位；agov.pyz latest 下载 200（580758B）并完成临时新装/升级。本项完成。"
         }
       ],
       "outgoing": [],
@@ -11378,6 +11410,22 @@
               "section": "验证",
               "seq": 3,
               "line": 2
+            },
+            {
+              "section": "验证",
+              "seq": 3,
+              "line": 3
+            }
+          ]
+        },
+        {
+          "id": "D-063",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "验证",
+              "seq": 3,
+              "line": 3
             }
           ]
         },
@@ -11411,6 +11459,16 @@
           "rev": 3,
           "ts": "2026-12-27T00:58:14",
           "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T01:12:58",
+          "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-27T01:12:58",
+          "op": "status"
         }
       ]
     },
