@@ -30,6 +30,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -299,8 +300,52 @@ def auto_commit_changes(message: str) -> str:
     return short
 
 
+def patch_targets(path: Path) -> list:
+    """从补丁 +++ b/<path> 头提取改动目标文件（去重，排除 /dev/null）。"""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    out = []
+    for m in re.finditer(r"(?m)^\+\+\+\s+b/(.+?)\s*$", text):
+        target = m.group(1).strip()
+        if target and target != "/dev/null" and target not in out:
+            out.append(target)
+    return out
+
+
+def remap_patch_anchors(maps: list) -> None:
+    """补丁清理后，把文档锚点里指向补丁路径的条目迁到该补丁改动的首个源码文件。"""
+    if not maps:
+        return
+    ai = ROOT / ".agov" / "docs" / "ai_doc.py"
+    if not ai.is_file():
+        return
+    args = [PY, ai, "remap-anchor"]
+    moved = []
+    for rel, targets in maps:
+        existing = [t for t in targets if (ROOT / t).exists()]
+        if not existing:
+            print("[release] 锚点迁移：%s 无可用目标文件，跳过" % rel)
+            continue
+        args += ["--map", "%s=%s" % (rel, existing[0])]
+        moved.append((rel, existing[0]))
+    if not moved:
+        return
+    proc = _run(args, timeout=300)
+    if proc.returncode != 0:
+        if proc.stdout:
+            print(_tail(proc.stdout))
+        if proc.stderr:
+            print(_tail(proc.stderr), file=sys.stderr)
+        raise ReleaseError("补丁锚点迁移失败（退出码 %d）" % proc.returncode)
+    lines = [ln for ln in (proc.stdout or "").splitlines() if ln.strip()]
+    print("[release] 补丁锚点迁移（%s）：%s" % (
+        "、".join("%s→%s" % pair for pair in moved), lines[-1] if lines else "完成"))
+
+
 def apply_patches(dry_run: bool = False) -> list:
-    """扫描 tools/*.patch：未应用则 git apply 后删除；已应用则清理；失败即停并报文件。"""
+    """扫描 tools/*.patch：未应用则 git apply 后删除；已应用则清理；失败即停并报文件。
+
+    返回已清理的补丁映射 [(补丁相对路径, [改动目标文件...]), ...]，供后续锚点迁移。
+    """
     patches = sorted((ROOT / "tools").glob("*.patch"))
     if not patches:
         print("[release] 规则层补丁：无（tools/*.patch 为空）")
@@ -308,18 +353,21 @@ def apply_patches(dry_run: bool = False) -> list:
     done = []
     for p in patches:
         rel = p.relative_to(ROOT).as_posix()
+        targets = patch_targets(p)
         check = _git(["apply", "--check", rel])
         if check.returncode == 0:
             if dry_run:
                 print("[release] 将应用并清理补丁：%s" % rel)
-                done.append(rel)
+                if targets:
+                    print("[release] 将迁移指向该补丁的文档锚点 → %s" % targets[0])
+                done.append((rel, targets))
                 continue
             proc = _git(["apply", rel])
             if proc.returncode != 0:
                 raise ReleaseError("补丁应用失败：%s\n%s" % (
                     rel, _tail(proc.stderr or proc.stdout, 8)))
             p.unlink()
-            done.append(rel)
+            done.append((rel, targets))
             print("[release] 已应用并清理补丁：%s" % rel)
             continue
         rev = _git(["apply", "--reverse", "--check", rel])
@@ -328,11 +376,29 @@ def apply_patches(dry_run: bool = False) -> list:
                 print("[release] 补丁已应用，将清理：%s" % rel)
             else:
                 p.unlink()
+                done.append((rel, targets))
                 print("[release] 补丁已应用，已清理：%s" % rel)
             continue
         raise ReleaseError("补丁无法应用（上下文不匹配，可能已过时或目标已改动）：%s\n%s" % (
             rel, _tail(check.stderr or check.stdout, 8)))
     return done
+
+
+def rebuild_whatis() -> None:
+    """重建对外标识页：规则层文案/正则变更后必须重建，否则 ci「标识页与规则同源」必失败。"""
+    script = ROOT / "tools" / "build_whatis.py"
+    if not script.is_file():
+        return
+    print("[release] 重建 whatis 标识页")
+    proc = _run([PY, script], timeout=300)
+    if proc.returncode != 0:
+        if proc.stdout:
+            print(_tail(proc.stdout))
+        if proc.stderr:
+            print(_tail(proc.stderr), file=sys.stderr)
+        raise ReleaseError("标识页重建失败（退出码 %d）" % proc.returncode)
+    lines = [ln for ln in (proc.stdout or "").splitlines() if ln.strip()]
+    print("  %s" % (lines[-1] if lines else "完成"))
 
 
 def cleanup_legacy_layout() -> None:
@@ -521,13 +587,16 @@ def main() -> int:
                 "跳过" if args.no_push else "源仓库 + 产物仓库（有远端时）",
                 "跳过" if args.no_tag else "v<日期>（触发 GitHub Actions 构建 agov.pyz 附件）"))
             apply_patches(dry_run=True)
+            print("[release] 将重建 whatis 标识页（build_whatis.py）")
             install_hosts(hosts, product, True)
             dry_tag = None if args.no_tag else push_release_tag(dry_run=True)
             print_final_block(hosts, product, dry_run=True, no_push=args.no_push, tag=dry_tag)
             return 0
-        apply_patches(False)
+        patch_maps = apply_patches(False)
         cleanup_legacy_layout()
         refresh_docs_derived()
+        remap_patch_anchors(patch_maps)
+        rebuild_whatis()
         if not args.skip_checks:
             run_checks()
         fingerprint = ""

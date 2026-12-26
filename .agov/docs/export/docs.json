@@ -96,9 +96,9 @@
     "total": 128,
     "active": 126,
     "effective": 67,
-    "pending": 26,
-    "todos": 26,
-    "completed": 24,
+    "pending": 25,
+    "todos": 25,
+    "completed": 25,
     "held": 9,
     "held_all": 9,
     "historical": 2,
@@ -111,8 +111,8 @@
     },
     "by_status": {
       "生效": 67,
-      "待办": 26,
-      "已完成": 24,
+      "待办": 25,
+      "已完成": 25,
       "搁置": 9,
       "已废弃": 2
     },
@@ -128,9 +128,9 @@
         "生效": 1
       },
       "todo": {
-        "已完成": 24,
+        "已完成": 25,
         "已废弃": 1,
-        "待办": 26,
+        "待办": 25,
         "搁置": 9
       }
     }
@@ -11922,7 +11922,7 @@
       "updated": "2026-12-26",
       "supersedes": null,
       "deleted_at": null,
-      "anchor": "tools/workbuddy-lineage.patch",
+      "anchor": ".agov/hook/doctor.py;.agov/hook/selftest.py",
       "verify": "",
       "sections": [
         {
@@ -11961,6 +11961,11 @@
           "rev": 2,
           "ts": "2026-12-26T22:38:03",
           "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-26T22:56:01",
+          "op": "status"
         }
       ]
     },
@@ -11968,7 +11973,7 @@
       "id": "T-060",
       "kind": "todo",
       "title": "release.py 在 run_checks 前重建 whatis 标识页（当前缺该步，规则层补丁改动 mode.py 文案后在 ci「标识页与规则同源」必失败）",
-      "status": "待办",
+      "status": "已完成",
       "seq": 60,
       "created": "2026-12-26",
       "updated": "2026-12-26",
@@ -12007,6 +12012,11 @@
           "rev": 2,
           "ts": "2026-12-26T22:47:45",
           "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-26T22:56:59",
+          "op": "status"
         }
       ]
     }

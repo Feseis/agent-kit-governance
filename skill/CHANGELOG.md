@@ -15,6 +15,12 @@
 
 ---
 
+## 2026-12-26（release 收尾自愈：补丁锚点自动迁移 + 校验前重建标识页）
+
+- 改动：① `tools/release.py` `apply_patches()` 在清理 `tools/*.patch` 前用 `patch_targets()` 读 `+++ b/` 目标文件，清理后 `remap_patch_anchors()` 调 `ai_doc.py remap-anchor --map <补丁>=<首个存在目标>` 自动迁移指向补丁的文档锚点（否则 R11 锚点不存在必失败，已两次：M-002/T-059）；dry-run 打印「将迁移指向该补丁的文档锚点 →」。② `run_checks()` 前新增 `rebuild_whatis()`：调用 `tools/build_whatis.py` 重建 `docs/what-is-agent-governance.html`（规则层补丁改 mode.py/gate.py 文案或正则后，ci「标识页与规则同源」不再必失败）；dry-run 打印将重建标识页。③ T-059 锚点由 `tools/workbuddy-lineage.patch` 改为 `.agov/hook/doctor.py;.agov/hook/selftest.py`；挂起项 P-024 转正实现、T-060（anchor 迁移与 whatis 重建两步）关闭。
+- 升级：下游无需动作；源仓库人工终端 `py -3 tools/release.py` 即可（补丁已清理时自动跳过；无补丁时这两步为空开销）。
+- 验证：`release.py --dry-run --skip-checks --skip-package` 正常；`patch_targets()`/`remap_patch_anchors([])` 单元边界通过；`selftest 107/107`、`selftest_docs 46/46`、`check_consistency` PASS、`ai_doc.py check` 0 项不通过、`tools/ci.py` 全过。
+
 ## 2026-12-26（ci 耗时优化：入口链去重复自检 + `--timings` 耗时表）
 
 - 改动：① `skill/scripts/verify.py` 新增 `--skip-selftest`（默认行为不变；传入时跳过 hook/docs 两套自检子进程，仍对被测 `selftest.py` 的 `@case(` 数做规则层静态基线比对，防止旧规则层被误判为已同步）；`skill/scripts/check_all.py` 调 `verify.py` 时传 `--skip-selftest`（`check_all` 自己已显式跑两套自检，下游双跑一并消除）。② `tools/ci.py` 去除重复调用：`smoke_install` 不再单独调 `verify.py`（由 `check_all` 覆盖其全部非自检检查）；`smoke_zipapp` 第二次（升级）运行 `agov.pyz` 传 `--no-verify`（首次保留默认走安装器自检路径）；`package.py` 传 `--skip-selftest`（ci 开头已跑 hook 自检）；新增 opt-in `--timings`（默认输出不变）。hook 自检 7→3 次、docs 自检 4→2 次。③ `skill/references/04-排障与验收.md` 同步 `--skip-selftest` 与 `--timings` 一行；AGENTS.md 命令表补 `--timings`。④ 挂起项 P-023 转正为 T-060（`release.py` 在 `run_checks` 前重建 whatis 标识页，本次未做）。
