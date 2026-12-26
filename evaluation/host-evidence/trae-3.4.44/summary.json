@@ -89,27 +89,27 @@
     "files": 4,
     "events": {
       "UserPromptSubmit": 17,
-      "PreToolUse": 2218
+      "PreToolUse": 2256
     },
     "exit_codes": {
-      "0": 2168,
+      "0": 2206,
       "2": 11,
       "-1": 51,
       "null": 5
     },
     "tool_name_counts": {
-      "RunCommand": 441,
-      "Read": 730,
-      "Grep": 256,
+      "RunCommand": 454,
+      "Read": 737,
+      "Grep": 258,
       "Glob": 68,
-      "Write": 98,
-      "Edit": 620
+      "Write": 102,
+      "Edit": 632
     },
     "duration_ms_agent_kit": {
-      "n": 139,
+      "n": 177,
       "min": 2618,
-      "median": 3959,
-      "p90": 5927,
+      "median": 3698,
+      "p90": 5750,
       "max": 7215
     },
     "duration_ms_other_repo": {

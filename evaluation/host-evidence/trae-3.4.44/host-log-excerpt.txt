@@ -78,4 +78,4 @@ Exit Code: -1
 Duration: 30963ms
 stdin: {"tool_use_id": "sample-tool-use-id", "tool_name": "Read", "llm_tool_name": "Read", "tool_input": {"file_path": "d:\\Program\\program\\fall\\data\\src\\main\\java\\com\\couldman\\fall\\data\\content\\GameContent.java"}, "session_id": "sample-session-id", "cwd": "d:\\Program\\program\\fall", "hook_event_name": "PreToolUse", "workspace_roots": ["<repo>"], "agent_id": "solo_agent", "agent_type": "solo_agent"}
 
-# 说明：本会话调用 DeleteFile、TodoWrite、ToolSearch、DeferExecuteTool、Agent（外层）均未产生 PreToolUse 日志块；四个日志文件共 2185 个事件块中 tool_name 仅出现 RunCommand/Read/Grep/Glob/Write/Edit。
+# 说明：本会话调用 DeleteFile、TodoWrite、ToolSearch、DeferExecuteTool、Agent（外层）均未产生 PreToolUse 日志块；四个日志文件 2200+ 个事件块（采集时 2238，随会话继续增长）中 tool_name 仅出现 RunCommand/Read/Grep/Glob/Write/Edit。

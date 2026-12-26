@@ -6097,7 +6097,7 @@
       "status": "生效",
       "seq": 65,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": ".agov/hook/mode.py;.agov/hook/gate.py;.agov/hook/_common.py;skill/assets/hooks/pi.ts",
@@ -6126,12 +6126,23 @@
           "seq": 4,
           "kind": "验证",
           "heading": "验证",
-          "body": "T3：selftest 继承矩阵（plan 主派发末词 do 子任务→子仍 plan；build 主→子 build；父降级子随降）；pi 真机两跳探针；四宿主探针矩阵进 doctor；当前仅记录决策，未实装。\n落地进展（2026-12-26）：T-051 规则层补丁已产出 tools/multiagent-inheritance.patch（_common.effective_slot 实时读父槽 + mode.py cmd_set 收 parent_session_id 转继承、忽略末词并记 R-DELEGATE-NOAUTH），副本 selftest 107/107（并入 case 44 断言：父 build→子继承、父 plan→子任务文本末词 do 仍 plan 且不写 build 槽、父降级子随降、父恢复子随恢复、父槽缺失 fail-closed plan）。T-052 pi 接线已改 .pi/extensions/agent-governance.ts 与 skill/assets/hooks/pi.ts：input 事件把当前 session id 写 process.env.AGENT_GOVERNANCE_SESSION_ID，子 pi 进程继承后 env≠自身 session 时作为 parent_session_id 传入，子进程再写回自身 id 供孙代理链式继承。待做：T-053 doctor 宿主多代理能力矩阵、T-055 五条残余漏拒、pi 真机两跳探针实测。\n真机两跳探针（2026-12-26，pi-web 重启后）：plan 主会话派发 subagent、任务文本末词 do → 子会话槽记 mode=plan、origin=delegated、parent_session_id=主会话 id；子 agent 自判 plan 拒绝写探测（未调工具）。T-055 规则层补丁 tools/t055-multiagent-fixes.patch 已产出并在副本验证 selftest 107/107、replay 32/32 零翻转（os.path 只读查询、只读 PRAGMA 白名单、下游受治理仓库 ai_doc.py 按产品签名识别、PowerShell if 控制流、下游 build 动态目标，新增 governed_root 统一解析仓库根）。T-053 doctor 输出四宿主多代理血缘矩阵（pi 已实测，codex/workbuddy/trae 待探针）已入补丁。补丁应用后应清空 evaluation/corpus/deny-baseline.json。"
+          "body": "T3：selftest 继承矩阵（plan 主派发末词 do 子任务→子仍 plan；build 主→子 build；父降级子随降）；pi 真机两跳探针；四宿主探针矩阵进 doctor；当前仅记录决策，未实装。\n落地进展（2026-12-26）：T-051 规则层补丁已产出 tools/multiagent-inheritance.patch（_common.effective_slot 实时读父槽 + mode.py cmd_set 收 parent_session_id 转继承、忽略末词并记 R-DELEGATE-NOAUTH），副本 selftest 107/107（并入 case 44 断言：父 build→子继承、父 plan→子任务文本末词 do 仍 plan 且不写 build 槽、父降级子随降、父恢复子随恢复、父槽缺失 fail-closed plan）。T-052 pi 接线已改 .pi/extensions/agent-governance.ts 与 skill/assets/hooks/pi.ts：input 事件把当前 session id 写 process.env.AGENT_GOVERNANCE_SESSION_ID，子 pi 进程继承后 env≠自身 session 时作为 parent_session_id 传入，子进程再写回自身 id 供孙代理链式继承。待做：T-053 doctor 宿主多代理能力矩阵、T-055 五条残余漏拒、pi 真机两跳探针实测。\n真机两跳探针（2026-12-26，pi-web 重启后）：plan 主会话派发 subagent、任务文本末词 do → 子会话槽记 mode=plan、origin=delegated、parent_session_id=主会话 id；子 agent 自判 plan 拒绝写探测（未调工具）。T-055 规则层补丁 tools/t055-multiagent-fixes.patch 已产出并在副本验证 selftest 107/107、replay 32/32 零翻转（os.path 只读查询、只读 PRAGMA 白名单、下游受治理仓库 ai_doc.py 按产品签名识别、PowerShell if 控制流、下游 build 动态目标，新增 governed_root 统一解析仓库根）。T-053 doctor 输出四宿主多代理血缘矩阵（pi 已实测，codex/workbuddy/trae 待探针）已入补丁。补丁应用后应清空 evaluation/corpus/deny-baseline.json。\nTrae 探针（2026-12-27，Trae CN 3.4.44，T-026）：子代理内部工具触发 PreToolUse 并沿用父会话槽（继承父模式，无独立子槽）；payload 无 parent_session_id，agent_id/agent_type 恒为 solo_agent（含子代理调用，无法区分父子）；外层 Agent 不触发 PreToolUse。doctor 矩阵 trae=已实测（tools/trae-host-evidence.patch，待人工终端 release 应用）。"
         }
       ],
       "outgoing": [],
       "incoming": [],
       "mentions": [
+        {
+          "id": "T-026",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "验证",
+              "seq": 4,
+              "line": 4
+            }
+          ]
+        },
         {
           "id": "T-051",
           "origin": "mention",
@@ -6228,6 +6239,11 @@
         {
           "rev": 3,
           "ts": "2026-12-26T21:54:10",
+          "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T03:21:10",
           "op": "update"
         }
       ]
@@ -9578,10 +9594,10 @@
       "status": "待办",
       "seq": 26,
       "created": "2026-12-24",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
-      "anchor": "skill/references/02-宿主接入.md;.agov/hook/README.md",
+      "anchor": "skill/references/02-宿主接入.md;.agov/hook/README.md;evaluation/host-evidence/trae-3.4.44/summary.json;tools/trae-host-evidence.patch",
       "verify": "",
       "readiness": "",
       "sections": [
@@ -9601,7 +9617,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-25 复核（D-046 分流）：依赖用户另在 Trae 会话委托实测，保留待办。\n2026-12-26 并入原 T-056：增加 Trae 子代理血缘探针——子代理会话是否携带父会话标识（SubagentStart/PostToolUse 等事件字段）、能否传 parent_session_id；无血缘标未知。"
+          "body": "2026-12-25 复核（D-046 分流）：依赖用户另在 Trae 会话委托实测，保留待办。\n2026-12-26 并入原 T-056：增加 Trae 子代理血缘探针——子代理会话是否携带父会话标识（SubagentStart/PostToolUse 等事件字段）、能否传 parent_session_id；无血缘标未知。\n2026-12-27 Trae 智能体实机完成（Trae CN 3.4.44 / Win11 / PS5.1）：脱敏事件样例、host 日志摘录、探针结果与复现步骤见 evaluation/host-evidence/trae-3.4.44/{README.md,events-sanitized.jsonl,host-log-excerpt.txt,probe-results.json,summary.json}。要点：仅 UserPromptSubmit/PreToolUse（无 turn_id/parent_session_id/permission_mode，agent_id/agent_type 恒 solo_agent，宿主权限/执行结果→未知）；覆盖 Read/Grep/Glob/Write/Edit/RunCommand，不覆盖 DeleteFile/TodoWrite/ToolSearch/DeferExecuteTool/Agent 外层；DeleteFile 在 auto_approval 下直接永久删除且无审批（deleteToolApproval 需自定义模式 defaultCustomProfile）；子代理内部工具沿用父会话槽（同 session_id/agent_id、无 parent_session_id，无独立子槽）；实时 Write 受保护路径 Exit 2、additionalContext 注入模型上下文、字段缺失/状态目录不可写与只读/缺脚本缺解释器 exit 2、30s 超时 TimedOut/-1 均已实测。契约同步：tools/trae-host-evidence.patch（doctor 矩阵 trae=已实测、Trae 覆盖提醒、selftest、hook README）+ references/02、05、使用说明书、skill/CHANGELOG.md；临时副本 apply+selftest 107/107，工作树 ci.py 全过。剩余：人工终端 release.py 应用补丁；Trae 用户确认权限模式切自定义；plan 轮补测 plan 下拒绝与 DeleteFile 审批弹窗。"
         }
       ],
       "outgoing": [],
@@ -9687,6 +9703,17 @@
           ]
         },
         {
+          "id": "D-065",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "验证",
+              "seq": 4,
+              "line": 4
+            }
+          ]
+        },
+        {
           "id": "M-002",
           "origin": "mention",
           "evidence": [
@@ -9716,6 +9743,11 @@
               "section": "进展",
               "seq": 3,
               "line": 2
+            },
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 3
             }
           ]
         }
@@ -9747,6 +9779,26 @@
         {
           "rev": 5,
           "ts": "2026-12-26T23:25:34",
+          "op": "update"
+        },
+        {
+          "rev": 6,
+          "ts": "2026-12-27T03:21:04",
+          "op": "update"
+        },
+        {
+          "rev": 7,
+          "ts": "2026-12-27T03:21:13",
+          "op": "status"
+        },
+        {
+          "rev": 8,
+          "ts": "2026-12-27T03:23:03",
+          "op": "update"
+        },
+        {
+          "rev": 9,
+          "ts": "2026-12-27T03:23:24",
           "op": "update"
         }
       ]
@@ -12879,7 +12931,7 @@
       "status": "已完成",
       "seq": 56,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "",
@@ -12902,7 +12954,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 WorkBuddy 实测（本机 WorkBuddy 会话，审计与 modes 槽证据）：子代理（Agent 派发 agent-9fa69144）内 Read 调用触发 PreToolUse，审计 session=af2cd084b40c 与父会话同一 session_id、无独立子槽，mode=build 随父槽；audit runtime 无 agent_id/agent_type/parent_session_id 字段；模板只订阅 UserPromptSubmit/PreToolUse，未订阅 SubagentStart/PostToolUse，相关事件字段不可见。结论：WorkBuddy 子代理调用沿用父会话槽（继承父模式，有会话标识血缘，但无独立 parent_session_id 传递字段）；doctor 矩阵 workbuddy 行改「已实测」的补丁见 tools/workbuddy-lineage.patch（doctor.py+selftest.py，临时副本应用后 selftest 107/107），待人工终端 git apply 后 release.py。剩余：codex、trae 两宿主未探。\n2026-12-26 清理关闭并拆分：pi 与 WorkBuddy 已实测（WorkBuddy 子代理沿用父会话槽、同 session、无独立 parent_session_id；doctor workbuddy 行已实测）；剩余 Trae 探针并入 T-026、Codex 探针并入 T-027。"
+          "body": "2026-12-26 WorkBuddy 实测（本机 WorkBuddy 会话，审计与 modes 槽证据）：子代理（Agent 派发 agent-9fa69144）内 Read 调用触发 PreToolUse，审计 session=af2cd084b40c 与父会话同一 session_id、无独立子槽，mode=build 随父槽；audit runtime 无 agent_id/agent_type/parent_session_id 字段；模板只订阅 UserPromptSubmit/PreToolUse，未订阅 SubagentStart/PostToolUse，相关事件字段不可见。结论：WorkBuddy 子代理调用沿用父会话槽（继承父模式，有会话标识血缘，但无独立 parent_session_id 传递字段）；doctor 矩阵 workbuddy 行改「已实测」的补丁见 tools/workbuddy-lineage.patch（doctor.py+selftest.py，临时副本应用后 selftest 107/107），待人工终端 git apply 后 release.py。剩余：codex、trae 两宿主未探。\n2026-12-26 清理关闭并拆分：pi 与 WorkBuddy 已实测（WorkBuddy 子代理沿用父会话槽、同 session、无独立 parent_session_id；doctor workbuddy 行已实测）；剩余 Trae 探针并入 T-026、Codex 探针并入 T-027。\n2026-12-27 Trae 探针由 T-026 实机完成（Trae CN 3.4.44）：外层 Agent 不触发 PreToolUse；子代理内部工具触发 PreToolUse，session_id/agent_id/agent_type 与父会话相同（solo_agent）、payload 无 parent_session_id，沿用父会话槽继承父模式（无独立子槽，无法区分父子）；模板未订阅 SubagentStart/PostToolUse，相关事件支持未知。doctor 多代理矩阵 trae 行改「已实测」见 tools/trae-host-evidence.patch（脱敏样例 evaluation/host-evidence/trae-3.4.44/）。"
         }
       ],
       "outgoing": [],
@@ -12916,6 +12968,11 @@
               "section": "进展",
               "seq": 3,
               "line": 2
+            },
+            {
+              "section": "进展",
+              "seq": 3,
+              "line": 3
             }
           ]
         },
@@ -13011,6 +13068,11 @@
           "rev": 4,
           "ts": "2026-12-26T23:25:26",
           "op": "status"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-27T03:21:07",
+          "op": "update"
         }
       ]
     },

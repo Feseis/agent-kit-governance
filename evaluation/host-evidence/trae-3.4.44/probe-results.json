@@ -81,7 +81,7 @@
         "hook_event": "PreToolUse",
         "parent_session": null,
         "permission_mode": null,
-        "python": "C:\\Users\\Lenovo\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe",
+        "python": "<PYTHON>",
         "python_version": [
           3,
           14,
