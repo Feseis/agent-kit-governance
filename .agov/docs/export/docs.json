@@ -104,11 +104,11 @@
     ]
   },
   "stats": {
-    "total": 132,
-    "active": 130,
+    "total": 133,
+    "active": 131,
     "effective": 68,
-    "pending": 3,
-    "todos": 3,
+    "pending": 4,
+    "todos": 4,
     "completed": 49,
     "held": 10,
     "held_all": 10,
@@ -118,11 +118,11 @@
       "decision": 66,
       "manual": 2,
       "spec": 1,
-      "todo": 63
+      "todo": 64
     },
     "by_status": {
       "生效": 68,
-      "待办": 3,
+      "待办": 4,
       "已完成": 49,
       "搁置": 10,
       "已废弃": 2
@@ -141,7 +141,7 @@
       "todo": {
         "已完成": 49,
         "已废弃": 1,
-        "待办": 3,
+        "待办": 4,
         "搁置": 10
       }
     }
@@ -13450,6 +13450,63 @@
           "rev": 5,
           "ts": "2026-12-27T02:56:46",
           "op": "status"
+        }
+      ]
+    },
+    {
+      "id": "T-064",
+      "kind": "todo",
+      "title": "人工终端应用 selftest 临时目录清理补丁并验证零残留",
+      "status": "待办",
+      "seq": 64,
+      "created": "2026-12-27",
+      "updated": "2026-12-27",
+      "supersedes": null,
+      "deleted_at": null,
+      "anchor": "",
+      "verify": "",
+      "readiness": "",
+      "sections": [
+        {
+          "seq": 1,
+          "kind": "目标",
+          "heading": "目标",
+          "body": "人工终端应用 tools/selftest-tmp-cleanup.patch：.agov/hook/selftest.py 的 main() 用 try/finally 清理 TMP/WORK 自测临时目录（补丁含 import shutil），消除每次运行在 %TEMP% 残留 agenthook-* 两个目录的问题；历史 3869 个残留已于 2026-12-27 由 agent 清理。来源：挂起项 P-028（proposed 转正）"
+        },
+        {
+          "seq": 2,
+          "kind": "验收",
+          "heading": "验收",
+          "body": "1) 人工终端 py -3 tools/release.py 零报错应用补丁并自动清理 tools/selftest-tmp-cleanup.patch；2) 跑 py -3 .agov/hook/selftest.py 107/107 通过后 %TEMP% 下无新增 agenthook-* 目录；3) py -3 tools/ci.py 全过。"
+        }
+      ],
+      "outgoing": [],
+      "incoming": [],
+      "mentions": [],
+      "mentioned_by": [],
+      "superseded_by": [],
+      "replacement_heads": [],
+      "supersedes_chain": [],
+      "revs": [
+        {
+          "rev": 1,
+          "ts": "2026-12-27T03:10:02",
+          "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-27T03:10:17",
+          "op": "status"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T03:10:18",
+          "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T03:10:20",
+          "op": "update"
         }
       ]
     }

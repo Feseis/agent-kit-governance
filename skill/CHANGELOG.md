@@ -15,6 +15,12 @@
 
 ---
 
+## 2026-12-27（selftest 临时目录泄漏修复补丁 + 历史残留清理）
+
+- 改动：`.agov/hook/selftest.py` 自测每次运行用 `tempfile.mkdtemp` 建 `agenthook-`/`agenthook-work-` 两目录且无清理，2026-12-27 实测 `%TEMP%` 堆积 3869 个（已由 agent 清理清零）；新增规则层补丁 `tools/selftest-tmp-cleanup.patch`（`import shutil`，`main()` 用 `try/finally` 清理 TMP/WORK，用例数 107 不变），待人工终端 `release.py` 应用；T-064 建单跟踪。
+- 升级：人工终端 `py -3 tools/release.py` 应用补丁并重建产物/同步宿主（受保护路径，agent 不直接改 `.agov/hook`）。
+- 验证：补丁行号与上下文核对（`git apply --check` 被 hook R-GIT-REWRITE 拦，记 blocked-check，待人工终端 release 时验证）；`%TEMP%\agenthook-*` 清理后为 0。
+
 ## 2026-12-27（T-063 fall 反馈批次：就绪度/行内替换/正文路径告警/只读 verify 可见/brief 提示/锁重试）
 
 - 改动：① T-063（docs 工具增量，保持 docs.db 真源，见 D-066）：`status_model.py` 新增 `READINESS_ORDER`（进行中/可做/待排期/保留/待定/阻塞）与 `readiness` 元数据；`schema.sql`/DDL/migrate 增可空 `doc.readiness`（仅 todo，R17 校验）；`new/set --readiness`、`list --readiness`、`brief` 按就绪度排序并输出计数、`docs.json`/预览页展示（老条目 NULL 不报错）。② `edit --replace 旧=新` 唯一匹配行内替换（可重复；零/多匹配拒绝）；`remap-anchor --body` 同时替换正文路径 token；`set` 默认同步 mentions（`--no-sync-mentions` 关闭，`--sync-mentions` 兼容），`set --note` 向「审批记录」章节追加带日期结论。③ `check` 新增 R17（就绪度非法）、R18（正文路径不存在，历史/已完成待办/代码块/临时补丁豁免，仅 WARN）、R19（待办子项≥8 或正文≥1500 字，仅 WARN）；`--read-only check` 列出 verify 命令与路径存在性（不执行）；`brief` 提示已启用派生目录过期、支持 `--limit 0`/`--all` 与截断提示；SQLite 连接加 15 秒 busy_timeout 与写锁中文提示。④ `selftest_docs.py` 46→52；`AGENTS.md`、`docs/使用说明书.md`、`skill/references/03`/`04`、`preview_template.html` 同步；T-063 关闭。
