@@ -15,6 +15,12 @@
 
 ---
 
+## 2026-12-27（T-062 .agov/scripts 效应映射 + T-033 死码/诊断清理；T-041 agov.pyz 实测）
+
+- 改动：① T-062（补丁 tools/tail-cleanup.patch）：`.agov/hook/script_effects.py` 的 CANONICAL 登记 `.agov/scripts/verify.py`、`check_knowledge.py`（只读）与 `.agov/scripts/check_all.py`（`_check_all_spec`），`_install_spec` 写目标加 `.agov/scripts`；selftest case 56/63 扩断言（107 组不变），`.agov/hook/README.md` 与 `references/04` 同步。② T-033（决策 1A/2A）：删除可证明无调用死码（`_common._abs_cmp`/`REASON_HINT_MAX`/`feedback_dir`、`cmd_policy._build_root_abs`、`net_guard.loopback_target` 等），`feedback.py` summary/report 合并聚合与紧凑诊断输出（--json/事件结构/判定不变）；不改 gate/cmd_policy 规则与 `pending.KINDS`。③ T-041 实测记录：releases/latest/download/agov.pyz 下载 200（580758B），临时目标新装/升级 rc=0、脚本就位/AGENTS 与 knowledge 保留/UPSTREAM 更新行可见；verify 25/27 因新装骨架 AGENTS 占位符待已填目标复跑。
+- 升级：人工终端 `py -3 tools/release.py` 应用 `tools/tail-cleanup.patch` 并重建产物/同步宿主；重启宿主生效。
+- 验证：补丁在全新 HEAD 副本零 fuzz；`selftest 107/107`、`selftest_docs 46/46`、`check_consistency` PASS；`ai_doc check` 0 不通过；agov.pyz 临时安装/升级实测通过。
+
 ## 2026-12-27（T-044 摩擦指标、T-033 文档/记录清理、规则层诊断与待办归属补丁）
 
 - 改动：① T-044（决策 4A）：新增 `evaluation/friction_metrics.py`（只读聚合 mode/adapter/rule 拒绝率、只读误拒候选、deny 后重试统计，缺字段记缺口）；`evaluation/feedback/README.md` 增约定“今后真实反馈先按 YYYY-MM-DD-主题.md 逐字保存原文再评估”，2026-12-26 原文缺失按 4A 跳过归档；M-001/T-044 记录裁决与关联。② T-033（决策 3A）：P3 文档合并去重（AGENTS/模板/说明书/SKILL/references/prompts 按主真源短引用，AGENTS.md 压到 5988 字符）、P4 记录体系文档（T 自解释不复述 P、回执真源收敛到 references/03、pending 归属说明）、P2 非保护文件机械清理（selftest_docs helper、preview 去重、check_all 合并 run_*）；hook 死码/feedback 诊断精简未做留 T-033。③ T-043/T-050 直写：`check_all.py --strict`；`ai_doc.py` 摘要上限共用 `brief_max`；`check_knowledge.py` 范围跨度读 `limits.knowledge_max_range_span`。④ 规则层补丁 `tools/hook-batch-2026-12-26.patch`（受保护路径，人工终端 `py -3 tools/release.py` 应用）：T-031 build 范围提醒（1B）；T-032 pending 会话归属+跨会话 `--takeover`、T-048 target 不再固定 23 字；T-042 审计轮转/摘要/Trae 字段/prompt triggers/denies --group；T-043 全窗口只读误判候选/hook 耗时/覆盖矩阵/report 合并；T-045 doctor 信任与扩展状态、state_dir 误判说明；T-049 `*_len` 字段；T-050 py_analysis SQL 上限引用 LIMITS。

@@ -1,0 +1,470 @@
+diff --git a/.agov/hook/README.md b/.agov/hook/README.md
+index 620841e..52375d5 100644
+--- a/.agov/hook/README.md
++++ b/.agov/hook/README.md
+@@ -78,9 +78,9 @@ pending 归属与关闭保护：`add` 在记录中写入 `session_id`/`owner`/`b
+ - `mode.py`：仅 `get`/`classify`/`explain`/`--help` 放行，`set/reset` 为 `state`；
+ - `pending.py`：`add`/`list` 为 `read`（仅追加独立挂起账本，plan 可用；build 的 `add --kind proposed|todo` 由 gate 归 `R-PENDING-PROPOSED` 拒绝；`script_effects.PLAN_WRITE_EXCEPTIONS` 是 plan 例外单一真源，`mode.py` 注入文案由它派生）；`resolve`/`drop` 为 `write` 且声明目标为空（仅 build 放行；跨会话关闭默认拒绝，需显式 `--takeover`，由 `pending.py` 自身判定）；其他子命令 `exec`；`-h/--help` 放行；
+ - `proc_guard.py`：仅 `check --read-only`（可带 `--ignore-stale`）放行，`check`/`record`/`clear` 为 `state`；
+-- `doctor.py`、`sqlite_ro.py`、`selftest.py`、`.agov/docs/selftest_docs.py`、`scripts/verify.py`、`scripts/check_knowledge.py`：诊断/受控只读脚本，`read` 且无写盘副作用；`-h/--help` 放行；直接 `sqlite3` 不在只读表（CLI 点命令、`-cmd`、`writefile()`、多语句无法静态约束），plan 下拒绝并提示改用 `sqlite_ro.py`；
+-- `scripts/check_all.py`：`--help` 为 `read`；普通执行为 `exec`（会跑编译并写 docs 库，plan 拒绝）；`--verify` 会执行条目 verify，归 `state`（仅人工终端/CI）；
+-- `scripts/install.py`：`--dry-run`/`--help` 为 `read`；其余按 `--target`、`--only`、`--host` 声明写面，`--target .` 或 `--only hook` 写 `.agov/hook` 命中受保护；`--only docs` 在 build 放行；缺/动态 target 走 `R-UNRESOLVED-TARGET`；
++- `doctor.py`、`sqlite_ro.py`、`selftest.py`、`.agov/docs/selftest_docs.py`、`scripts/verify.py`、`scripts/check_knowledge.py`、`.agov/scripts/verify.py`、`.agov/scripts/check_knowledge.py`：诊断/受控只读脚本，`read` 且无写盘副作用（安装包 `scripts/` 与随安装入库的 `.agov/scripts/` 同口径）；`-h/--help` 放行；直接 `sqlite3` 不在只读表（CLI 点命令、`-cmd`、`writefile()`、多语句无法静态约束），plan 下拒绝并提示改用 `sqlite_ro.py`；
++- `scripts/check_all.py`、`.agov/scripts/check_all.py`：`--help` 为 `read`；普通执行为 `exec`（会跑编译并写 docs 库，plan 拒绝）；`--verify` 会执行条目 verify，归 `state`（仅人工终端/CI）；
++- `scripts/install.py`：`--dry-run`/`--help` 为 `read`；其余按 `--target`、`--only`、`--host` 声明写面，所有模式都会同步写 `.agov/scripts`（随安装复制校验脚本）；`--target .` 或 `--only hook` 写 `.agov/hook` 命中受保护；`--only docs` 在 build 放行；缺/动态 target 走 `R-UNRESOLVED-TARGET`；
+ - 脚本路径/`python -m` 模块只认仓库内规范脚本（或带产品签名的分发脚本），仓库外同名脚本、影子模块、符号链接别名不冒充；未知脚本、未命中只读白名单的 `python -c`、未知 `-m` 模块、`node -e`、裸解释器维持全量 token 扫描与行内字样兜底（fail-closed）。
+ - PowerShell `-Command` / `-c` 包装器：内层脚本交给同一 `analyze()` 解析，仅当内层全部分段为 `read`、不含命令替换且不嵌套 `powershell/pwsh` 时判 `read`；内层含写/删/未知、`-EncodedCommand`、`-File` 等维持 `exec`（build 下受保护路径的行内扫描保留）。
+ - POSIX shell / cmd 包装器（Codex 常见 `bash -lc "…"`、`sh -c …`、`cmd /c …`）：同样解包后交回 `analyze()`，仅内层全只读才判 `read`；脚本文件、`-s`、裸解释器、`cmd /k` 与嵌套包装器维持 `exec`。不解包会让 plan 下所有只读命令被拒，闸门等于失效。
+@@ -89,7 +89,7 @@ pending 归属与关闭保护：`add` 在记录中写入 `session_id`/`owner`/`b
+ `audit.jsonl` 的 `cmd` 摘要写入前会脱敏（`token/password/secret/api-key`、URL 查询参数、`Authorization`/`Bearer` 值 → `***`），再截断 200 字符，并写全量长度字段（`cmd_len`/`reason_len` 等）；feedback 的 `policy` 事件另存 `reason`/`reason_len`、`hint`/`hint_len`、`tool_kind`、`cmd_full`/`cmd_full_len`、`cmd_digest`/`cmd_digest_len` 与 `cmd_len`（脱敏截断字段均配全量长度字段，不静默截断）。每条记录带 `rules` 规则层指纹（`.agov/hook/*.py` 内容哈希前 12 位），与 `doctor` 输出的「规则指纹」比对可区分升级前旧记录与当前规则层缺陷。审计超过 `audit_max_bytes` 轮转：active 记录先并入 `audit-rollup.json`（按天/规则指纹滚动摘要），旧 `audit.1.jsonl` 归档为 `audit-<时间>.jsonl`，active 改名 `audit.1.jsonl`；归档保留天数与反馈事件保留窗口一致（`feedback_retention_days`，默认 30 天），复盘读取全部轮转代与滚动摘要，避免反馈还在保留窗口而对应审计已被覆盖（`expired` 误报）。复盘用 `doctor.py --stats [--since TS] [--rules 指纹]`（含按规则/规则指纹/日期/指纹×规则分布与滚动摘要，读归档+`audit.1.jsonl`+`audit.jsonl` 全部代）与 `doctor.py --denies [--since TS] [--rules 指纹] [--last N] [--group]`（`--group` 按规则/指纹/命令形态聚合，只读误拒候选覆盖全部审计窗口，补动词/控制流/只读 heredoc 识别，保守不误伤；`--json` 输出结构化结果）；默认输出列出挂起项数量、陈旧项（>7 天）与前 5 条。`feedback.py denies --group` 从反馈事件聚合规则/规则指纹/工具/原因/命令全文/命令形态，并在 `field_gaps`/`missing_fields` 注明 call、reason 等字段缺口（缺 `tool_use_id` 的宿主不误报）。
+ 静态命令解析的已知边界：heredoc/here-string 正文按数据区屏蔽（不作为写目标/重定向；plan 仍 fail-closed）；Python 内联脚本（`python -c` / `python - <<EOF`）在 build 下先按 AST 实际写目标判受保护路径（解析 cwd 动态根；unknown 只查写/执行 sink 及其传递赋值里的受保护字面量；注释/无关替换数据不算写入；仅无法解析脚本时回退行内扫描 fail-closed），其他解释器执行时保留受保护路径行内扫描；PowerShell `ForEach-Object` 脚本块仅在块内命令全部只读时放行（跨管道断开的 `{... | ...}` 先合并再判定），其他 PowerShell 脚本块、变量间接拼接等无法完全静态判定，按 fail-closed 处理或受限于字符串扫描；`xargs` 仅后接只读白名单命令时放行；对抗式绕过请用 OS/容器沙箱。
+ `ai_doc.py` 在 plan 下只放行 `--read-only` 形式（如 `--read-only check`、`--read-only search`）；非 `--read-only` 的只读子命令在 build 放行。
+-`scripts/verify.py`、`scripts/check_knowledge.py` 属诊断脚本，放行；`python -c` 仅命中 `py_analysis.readonly_expr` 严格白名单（只读模块/只读方法/只读 open）才在 plan 放行；`node -e`、未知 `python -m`、任意自定义脚本、`sh -c` 不静态判定为只读（设计拒绝，需进入 build）。
++`.agov/scripts/verify.py`、`.agov/scripts/check_knowledge.py`（安装包 `scripts/verify.py`、`scripts/check_knowledge.py` 同口径）属诊断脚本，plan/build 放行；`.agov/scripts/check_all.py` 普通执行归 `exec`（plan 拒），`--verify` 归 `state`；`python -c` 仅命中 `py_analysis.readonly_expr` 严格白名单（只读模块/只读方法/只读 open）才在 plan 放行；`node -e`、未知 `python -m`、任意自定义脚本、`sh -c` 不静态判定为只读（设计拒绝，需进入 build）。
+ 网络策略：资料访问（curl/wget/Invoke-WebRequest/iwr/irm 等只读请求，含外网）默认放行，plan/build 都可用（写盘 `-o`/`-OutFile`、上传/POST 按写操作判定）；依赖安装与拉取仍需 `--allow-download` 或 `allow_network`。`gh` 仅只读子命令（auth status、repo/pr/issue/release/run view|list）、`node --version`、`du`、`tasklist` 等纳入只读白名单。
+ 删除红线按分段解析：一次可点名多个具体文件；禁止目录、通配符、递归、受保护路径；重定向（如 `2>/dev/null`）与后续 `; ls dir` 不再影响删除目标判定。
+ 
+@@ -243,7 +243,7 @@ pi 2026-12 探针清单（待实测回填）：`read`/`grep`/`find`/`ls`/`tool_s
+ 
+ 宿主适配元数据（`runtime`）对所有宿主记录 `session`/`session_id`、`tool_use_id`，存在时记录 `agent_id`/`agent_type`/`hook_event`/`parent_session`；`call` 仅在同宿主要求的字段齐全时生成（Codex: `session_id`+`turn_id`+`tool_use_id`/`call_id`；WorkBuddy/Trae/pi: `session_id`+`tool_use_id`/`call_id`），字段缺失保持空、不猜测、不误报。
+ 
+-- `feedback.py summary [--since ...] [--json]`（`doctor.py --feedback` 同源）：按类型、宿主（`adapter`）、消息判定、拒绝规则、工具、按会话工具调用次数（`calls_by_session`/`call_counts`：会话数/总调用/均值/最大/分布桶）、按天与按天/规则指纹（`by_day`/`by_day_rules`）、prompt 触发摘要注入/长度（`prompt_triggers`）、hook 耗时与时延超时（`hook_timing`）聚合；诊断分未触发、工具未覆盖、记录丢失、过期未核对、宿主异常。
++- `feedback.py summary [--since ...] [--json]`（`doctor.py --feedback` 同源）：按类型、宿主（`adapter`）、消息判定、拒绝规则、工具、按会话工具调用次数（`calls_by_session`/`call_counts`：会话数/总调用/均值/最大/分布桶）、按天与按天/规则指纹（`by_day`/`by_day_rules`）、prompt 触发摘要注入/长度（`prompt_triggers`）、hook 耗时与时延超时（`hook_timing`）聚合；诊断分未触发、工具未覆盖、记录丢失、过期未核对、宿主异常。文本输出只保留一行五类诊断计数 + 仅非零类别的紧凑明细（过期未核对把原因/按天/规则指纹合并一行，可操作提示合并为一条），完整结构化诊断仍在 `--json`；`report` 与 `summary` 共用聚合/诊断渲染，避免两处重复维护。
+ - 诊断边界：`lost` 只统计 audit 全部轮转代窗口内（读 `audit-*.jsonl`+`audit.1.jsonl`+`audit.jsonl`，`ts >= 最早 audit 时间`）仍查不到对应 `call` 的 policy 事件；窗口外或无 audit 文件/无有效 ts 计入 `expired`，并输出 `expired_by_day`/`expired_by_rules`/`expired_reasons`，不误报丢失；缺 `call` 的 policy（宿主未提供 `tool_use_id` 等）只记 `policy_missing_call` 缺口、不计丢失/过期。`untriggered` 仅当有 prompt 无 policy 且最新 prompt 之后存在 `host=true` 审计记录时为 1；纯文本轮不误报（仅降级提示）。旧事件无 `session` 不计入会话调用分布。
+ - `feedback.py export --out <文件> [--include-cmd] [--include-context]` 写文件（人工终端或 build）；默认不含命令摘要/上下文，`--include-context` 才带 `prompt_text`。
+ - `feedback.py denies [--since ...] [--group] [--json]`（只读）按规则/指纹/工具/原因聚合拒绝事件；`--group` 真正输出聚合组：`group.by_rule`/`by_fingerprint`/`by_tool`/`by_reason`/`by_cmd_shape`/`by_cmd_full`/`by_rules_rule`/`by_adapter`/`by_mode`/`by_day` 及 `missing_fields`（字段缺口注明，缺 `tool_use_id` 不误报）；`report [--since ...] [--json]`（只读）合并 audit 与 feedback 底稿（审计统计/按天/规则指纹/滚动摘要 + 数据源缺失标注），`status` 显示上下文开关、最近事件与健康计数。
+diff --git a/.agov/hook/_common.py b/.agov/hook/_common.py
+index de81f78..4599c72 100644
+--- a/.agov/hook/_common.py
++++ b/.agov/hook/_common.py
+@@ -733,19 +733,6 @@ def matches_any(cmd: str, patterns) -> bool:
+ 
+ # ---------------------------------------------------------------- 受保护路径
+ 
+-def _abs_cmp(path: str) -> str:
+-    """比较用绝对路径：realpath 解析符号链接/junction 与 8.3 短名，再按平台归一大小写。"""
+-    s = str(path or "").replace("\\", "/").strip()
+-    if not s:
+-        return ""
+-    try:
+-        ap = os.path.abspath(s)
+-        rp = os.path.realpath(ap)
+-    except Exception:
+-        return ""
+-    return os.path.normcase(os.path.normpath(rp))
+-
+-
+ def protected_guards(config: dict = None) -> list:
+     """配置项 + 实际状态目录（绝对与相对仓库根两种写法）。"""
+     config = config or load_config()
+@@ -867,7 +854,6 @@ _REDACT_RULES = [
+ 
+ CMD_AUDIT_MAX = limit("cmd_audit_max")
+ REASON_AUDIT_MAX = limit("reason_audit_max")
+-REASON_HINT_MAX = limit("reason_hint_max")
+ FEEDBACK_CMD_MAX = limit("feedback_cmd_max")
+ _RULES_REV = None
+ 
+@@ -1048,11 +1034,6 @@ FEEDBACK_DIR = "feedback"
+ FEEDBACK_HEALTH_NAME = ".health.json"
+ 
+ 
+-def feedback_dir():
+-    """反馈事件目录（只读定位，不创建）。"""
+-    return state_dir(create=False) / FEEDBACK_DIR
+-
+-
+ def _feedback_health_update(base: Path, **fields) -> None:
+     """更新反馈事件流健康计数（best-effort，失败静默，不影响判定）。"""
+     try:
+diff --git a/.agov/hook/cmd_policy.py b/.agov/hook/cmd_policy.py
+index d12bbc9..68e0ab1 100644
+--- a/.agov/hook/cmd_policy.py
++++ b/.agov/hook/cmd_policy.py
+@@ -1221,11 +1221,6 @@ def control_flow_all_read(segments: list) -> bool:
+     return all(_segment_residual_readonly(s) for s in segs)
+ 
+ 
+-def _build_root_abs() -> str:
+-    root = str(C.repo_root())
+-    return os.path.normcase(os.path.normpath(os.path.join(root, "build")))
+-
+-
+ def build_target_allowed(target: str, base: str = None, guards: list = None) -> bool:
+     """build 模式白名单目标：必须在仓库 build/ 子树内（不含 build 本身）且不命中受保护路径。"""
+     text = str(target or "").strip().strip('"').strip("'")
+diff --git a/.agov/hook/feedback.py b/.agov/hook/feedback.py
+index f433bd3..fa5b1ec 100644
+--- a/.agov/hook/feedback.py
++++ b/.agov/hook/feedback.py
+@@ -301,6 +301,69 @@ def _since_arg(text: str):
+     return None
+ 
+ 
++def _summary_items(info: dict) -> list:
++    """summary/report 共用聚合项：[(label, value, raw), ...]；raw 表示原样输出、不加反引号。"""
++    items = [("按类型", json.dumps(info["by_kind"], ensure_ascii=False) if info["by_kind"] else "无", False)]
++    if info.get("hosts"):
++        items.append(("宿主", json.dumps(info["hosts"], ensure_ascii=False), False))
++    for key, label in (("prompts_by_mode", "消息判定"), ("prompts_by_rule", "判定原因"),
++                       ("policy_by_decision", "工具判定"), ("denies_by_rule", "拒绝规则"),
++                       ("tools", "工具调用")):
++        if info[key]:
++            items.append((label, json.dumps(info[key], ensure_ascii=False), False))
++    cc = info.get("call_counts") or {}
++    if cc.get("sessions"):
++        items.append(("会话调用", "%d 个会话 / %d 次调用，均值 %.1f，最大 %d；分布 %s" % (
++            cc["sessions"], cc["calls"], cc["avg"], cc["max"],
++            json.dumps(cc["distribution"], ensure_ascii=False)), True))
++    pt = info.get("prompt_triggers") or {}
++    if pt.get("total"):
++        items.append(("触发摘要注入", "注入=%d 未注入=%d 未知=%d，长度合计=%d 最大=%d" % (
++            pt.get("injected", 0), pt.get("not_injected", 0), pt.get("unknown", 0),
++            pt.get("len_total", 0), pt.get("len_max", 0)), True))
++    ht = info.get("hook_timing") or {}
++    if ht.get("starts") or ht.get("finishes"):
++        items.append(("hook 耗时", "开始=%d 完成=%d 未完成=%d 最大=%dms 超时(%dms)=%d" % (
++            ht.get("starts", 0), ht.get("finishes", 0), ht.get("unfinished", 0),
++            ht.get("max_ms", 0), ht.get("timeout_ms", 30000), ht.get("over_timeout", 0)), True))
++    return items
++
++
++def _diagnostic_items(info: dict) -> list:
++    """诊断摘要：一行五类计数 + 仅非零类别的紧凑明细；完整结构化诊断保留在 --json。"""
++    diag = info["diagnosis"]
++    expired = diag.get("expired", 0)
++    items = [("诊断", "未触发=%d 工具未覆盖=%d 记录丢失=%d 过期未核对=%d 宿主异常=%d" % (
++        diag["untriggered"], len(diag["uncovered"]), diag["lost"],
++        expired, len(diag["host_errors"])), True)]
++    if diag["uncovered"]:
++        items.append(("未覆盖", json.dumps(diag["uncovered"][-5:], ensure_ascii=False), False))
++    if diag["host_errors"]:
++        items.append(("宿主异常", json.dumps(diag["host_errors"][-3:], ensure_ascii=False), False))
++    if expired:
++        parts = ["%d 条早于 audit 保留窗口或无法核对（不计丢失）" % expired]
++        if diag.get("expired_reasons"):
++            parts.append("原因 %s" % json.dumps(diag["expired_reasons"], ensure_ascii=False))
++        if diag.get("expired_by_day"):
++            parts.append("按天 %s" % json.dumps(diag["expired_by_day"], ensure_ascii=False))
++        if diag.get("expired_by_rules"):
++            parts.append("按规则指纹 %s" % json.dumps(diag["expired_by_rules"], ensure_ascii=False))
++        items.append(("过期未核对", "；".join(parts), True))
++    if diag.get("policy_missing_call"):
++        items.append(("字段缺口", "%d 条 policy 无 call（宿主未提供 session_id/tool_use_id 等；不计丢失）"
++                      % diag["policy_missing_call"], True))
++    hints = []
++    if diag.get("untriggered"):
++        hints.append("有消息判定与宿主审计但无工具判定，检查 feedback 写入/版本")
++    elif info["by_kind"].get("prompt") and not info["by_kind"].get("policy"):
++        hints.append("未观测到工具判定（若本轮未调用工具属正常；若确实调用了工具，再检查 /hooks 信任、hook 命令与脚本路径）")
++    if diag.get("lost"):
++        hints.append("有工具判定但 audit 无对应调用，检查审计轮转/写入失败")
++    if hints:
++        items.append(("提示", "；".join(hints), True))
++    return items
++
++
+ def cmd_summary(args) -> int:
+     since = ""
+     if args.since:
+@@ -315,60 +378,10 @@ def cmd_summary(args) -> int:
+         return 0
+     print("自反馈摘要：%d 条事件%s" % (
+         info["events"], ("（自 %s）" % since) if since else ""))
+-    print("  按类型：%s" % (json.dumps(info["by_kind"], ensure_ascii=False) if info["by_kind"] else "无"))
+-    if info.get("hosts"):
+-        print("  宿主：%s" % json.dumps(info["hosts"], ensure_ascii=False))
+-    if info["prompts_by_mode"]:
+-        print("  消息判定：%s" % json.dumps(info["prompts_by_mode"], ensure_ascii=False))
+-    if info["prompts_by_rule"]:
+-        print("  判定原因：%s" % json.dumps(info["prompts_by_rule"], ensure_ascii=False))
+-    if info["policy_by_decision"]:
+-        print("  工具判定：%s" % json.dumps(info["policy_by_decision"], ensure_ascii=False))
+-    if info["denies_by_rule"]:
+-        print("  拒绝规则：%s" % json.dumps(info["denies_by_rule"], ensure_ascii=False))
+-    if info["tools"]:
+-        print("  工具调用：%s" % json.dumps(info["tools"], ensure_ascii=False))
+-    cc = info.get("call_counts") or {}
+-    if cc.get("sessions"):
+-        print("  会话调用：%d 个会话 / %d 次调用，均值 %.1f，最大 %d；分布 %s" % (
+-            cc["sessions"], cc["calls"], cc["avg"], cc["max"],
+-            json.dumps(cc["distribution"], ensure_ascii=False)))
+-    diag = info["diagnosis"]
+-    print("  诊断：未触发=%d 工具未覆盖=%d 记录丢失=%d 过期未核对=%d 宿主异常=%d" % (
+-        diag["untriggered"], len(diag["uncovered"]), diag["lost"],
+-        diag.get("expired", 0), len(diag["host_errors"])))
+-    pt = info.get("prompt_triggers") or {}
+-    if pt.get("total"):
+-        print("  触发摘要注入：注入=%d 未注入=%d 未知=%d，长度合计=%d 最大=%d" % (
+-            pt.get("injected", 0), pt.get("not_injected", 0),
+-            pt.get("unknown", 0), pt.get("len_total", 0), pt.get("len_max", 0)))
+-    ht = info.get("hook_timing") or {}
+-    if ht.get("starts") or ht.get("finishes"):
+-        print("  hook 耗时：开始=%d 完成=%d 未完成=%d 最大=%dms 超时(%dms)=%d" % (
+-            ht.get("starts", 0), ht.get("finishes", 0), ht.get("unfinished", 0),
+-            ht.get("max_ms", 0), ht.get("timeout_ms", 30000), ht.get("over_timeout", 0)))
+-    if diag["uncovered"]:
+-        print("    未覆盖：%s" % json.dumps(diag["uncovered"][-5:], ensure_ascii=False))
+-    if diag["host_errors"]:
+-        print("    宿主异常：%s" % json.dumps(diag["host_errors"][-3:], ensure_ascii=False))
+-    if diag.get("expired_by_day"):
+-        print("    过期未核对按天：%s" % json.dumps(diag["expired_by_day"], ensure_ascii=False))
+-    if diag.get("expired_by_rules"):
+-        print("    过期未核对按规则指纹：%s" % json.dumps(
+-            diag["expired_by_rules"], ensure_ascii=False))
+-    if diag.get("expired_reasons"):
+-        print("    过期原因：%s" % json.dumps(diag["expired_reasons"], ensure_ascii=False))
+-    if diag.get("policy_missing_call"):
+-        print("    字段缺口：%d 条 policy 无 call（宿主未提供 session_id/tool_use_id 等；不计丢失）"
+-              % diag["policy_missing_call"])
+-    if diag["untriggered"]:
+-        print("    提示：有消息判定与宿主审计但无工具判定，检查 feedback 写入/版本")
+-    elif info["by_kind"].get("prompt") and not info["by_kind"].get("policy"):
+-        print("    提示：未观测到工具判定（若本轮未调用工具属正常；若确实调用了工具，再检查 /hooks 信任、hook 命令与脚本路径）")
+-    if diag["lost"]:
+-        print("    提示：有工具判定但 audit 无对应调用，检查审计轮转/写入失败")
+-    if diag.get("expired"):
+-        print("    提示：%d 条早于 audit 保留窗口或无法核对，已记过期未核对（不计丢失）" % diag["expired"])
++    for label, value, _raw in _summary_items(info):
++        print("  %s：%s" % (label, value))
++    for idx, (label, value, _raw) in enumerate(_diagnostic_items(info)):
++        print(("  %s：%s" if idx == 0 else "    %s：%s") % (label, value))
+     return 0
+ 
+ 
+@@ -463,44 +476,15 @@ def cmd_report(args) -> int:
+         len(feedback_files), len(audit["files"]),
+         "、".join(missing) if missing else "无"))
+     print("- 事件数：%d" % info["events"])
+-    print("- 按类型：`%s`" % json.dumps(info["by_kind"], ensure_ascii=False))
+-    if info.get("hosts"):
+-        print("- 宿主：`%s`" % json.dumps(info["hosts"], ensure_ascii=False))
+-    if info["prompts_by_mode"]:
+-        print("- 消息判定：`%s`" % json.dumps(info["prompts_by_mode"], ensure_ascii=False))
+-    if info["prompts_by_rule"]:
+-        print("- 判定原因：`%s`" % json.dumps(info["prompts_by_rule"], ensure_ascii=False))
+-    if info["policy_by_decision"]:
+-        print("- 工具判定：`%s`" % json.dumps(info["policy_by_decision"], ensure_ascii=False))
+-    if info["denies_by_rule"]:
+-        print("- 拒绝规则：`%s`" % json.dumps(info["denies_by_rule"], ensure_ascii=False))
+-    if info["tools"]:
+-        print("- 工具调用：`%s`" % json.dumps(info["tools"], ensure_ascii=False))
+-    cc = info.get("call_counts") or {}
+-    if cc.get("sessions"):
+-        print("- 会话调用：%d 个会话 / %d 次调用，均值 %.1f，最大 %d；分布 `%s`" % (
+-            cc["sessions"], cc["calls"], cc["avg"], cc["max"],
+-            json.dumps(cc["distribution"], ensure_ascii=False)))
+-    pt = info.get("prompt_triggers") or {}
+-    if pt.get("total"):
+-        print("- 触发摘要注入：注入 %d / 未注入 %d / 未知 %d，长度合计 %d 最大 %d" % (
+-            pt.get("injected", 0), pt.get("not_injected", 0), pt.get("unknown", 0),
+-            pt.get("len_total", 0), pt.get("len_max", 0)))
+-    ht = info.get("hook_timing") or {}
+-    if ht.get("starts") or ht.get("finishes"):
+-        print("- hook 耗时：开始 %d / 完成 %d / 未完成 %d，最大 %dms，超时 %d" % (
+-            ht.get("starts", 0), ht.get("finishes", 0), ht.get("unfinished", 0),
+-            ht.get("max_ms", 0), ht.get("over_timeout", 0)))
+-    diag = info["diagnosis"]
+-    print("- 诊断：未触发=%d 工具未覆盖=%d 记录丢失=%d 过期未核对=%d 宿主异常=%d" % (
+-        diag["untriggered"], len(diag["uncovered"]), diag["lost"],
+-        diag.get("expired", 0), len(diag["host_errors"])))
+-    if diag.get("expired_by_day"):
+-        print("- 过期未核对按天：`%s`" % json.dumps(
+-            diag["expired_by_day"], ensure_ascii=False))
+-    if diag.get("expired_by_rules"):
+-        print("- 过期未核对按规则指纹：`%s`" % json.dumps(
+-            diag["expired_by_rules"], ensure_ascii=False))
++    for label, value, raw in _summary_items(info):
++        print(("- %s：%s" if raw else "- %s：`%s`") % (label, value))
++    for idx, (label, value, raw) in enumerate(_diagnostic_items(info)):
++        if idx == 0:
++            print("- %s：%s" % (label, value))
++        elif raw:
++            print("  - %s：%s" % (label, value))
++        else:
++            print("  - %s：`%s`" % (label, value))
+     print("- 滚动摘要（按天/规则指纹；反馈）：`%s`" % json.dumps(
+         info.get("by_day_rules") or {}, ensure_ascii=False))
+     print("")
+diff --git a/.agov/hook/net_guard.py b/.agov/hook/net_guard.py
+index 64735cd..e77ff76 100644
+--- a/.agov/hook/net_guard.py
++++ b/.agov/hook/net_guard.py
+@@ -2,7 +2,6 @@
+ from __future__ import annotations
+ 
+ import re
+-from urllib.parse import urlsplit
+ 
+ import _common as C
+ 
+@@ -29,26 +28,6 @@ INSTALL_PATTERNS = [
+ 
+ NET_PATTERNS = HTTP_PATTERNS + INSTALL_PATTERNS
+ 
+-LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+-URL_RE = re.compile(r"\bhttps?://[^\s'\"<>|]+", re.I)
+-
+-
+-def loopback_target(cmd: str) -> bool:
+-    """命令里的 http(s) 目标全部指向本机回环，且不含 userinfo 伪装。"""
+-    urls = URL_RE.findall(cmd or "")
+-    if not urls:
+-        return False
+-    for url in urls:
+-        try:
+-            parts = urlsplit(url)
+-        except Exception:
+-            return False
+-        if "@" in parts.netloc:
+-            return False
+-        if (parts.hostname or "").lower() not in LOOPBACK_HOSTS:
+-            return False
+-    return True
+-
+ 
+ def authorized(event: dict = None) -> bool:
+     sess = str((event or {}).get("session_id") or "")
+diff --git a/.agov/hook/pending.py b/.agov/hook/pending.py
+index d5f6f66..13404d7 100644
+--- a/.agov/hook/pending.py
++++ b/.agov/hook/pending.py
+@@ -34,7 +34,6 @@ PENDING_NAME = "pending.jsonl"
+ KINDS = ("proposed", "deferred", "placeholder", "limit", "defect", "blocked-check")
+ KIND_ALIASES = {"todo": "proposed"}      # 旧调用兼容：todo 统一归为 plan 暂存 proposed
+ PENDING_LOCK_TIMEOUT = 5.0
+-MAX_OPEN = C.limit("pending_max_open")
+ MAX_TEXT = C.limit("pending_max_text")
+ MAX_TARGET = C.limit("pending_max_target")
+ SESSION_ENV = "AGENT_GOVERNANCE_SESSION_ID"
+diff --git a/.agov/hook/py_analysis.py b/.agov/hook/py_analysis.py
+index ee7493d..b1949cc 100644
+--- a/.agov/hook/py_analysis.py
++++ b/.agov/hook/py_analysis.py
+@@ -84,9 +84,6 @@ RO_BUILTINS = {
+     "repr", "format", "open", "reversed", "slice", "iter", "next",
+ }
+ RO_READ_OPEN_MODES = {"", "r", "rb", "rt", "rU", "U", "ru"}
+-RO_STMT_NODES = (ast.Expr, ast.Assign, ast.AugAssign, ast.For, ast.While,
+-                 ast.If, ast.With, ast.Import, ast.ImportFrom, ast.Pass,
+-                 ast.Break, ast.Continue, ast.Assert)
+ 
+ SQL_MAX = C.limit("sql_max")
+ SQL_START_RE = re.compile(r"^\s*(select|with|values)\b", re.IGNORECASE)
+@@ -720,11 +717,6 @@ class _Analyzer:
+             return
+         self.env.setdefault(name, set()).add(val)
+ 
+-    def _resolve_name(self, node):
+-        if isinstance(node, ast.Name):
+-            return self._env_get(node.id)
+-        return ("unknown",)
+-
+     def _resolve_expr(self, node):
+         if isinstance(node, ast.Constant) and isinstance(node.value, str):
+             return ("str", node.value)
+diff --git a/.agov/hook/script_effects.py b/.agov/hook/script_effects.py
+index b84e21c..1b07ad5 100644
+--- a/.agov/hook/script_effects.py
++++ b/.agov/hook/script_effects.py
+@@ -73,6 +73,10 @@ CANONICAL = {
+     ".agov/hook/selftest.py": "_plain_read",
+     ".agov/docs/ai_doc.py": "_ai_doc_spec",
+     ".agov/docs/selftest_docs.py": "_plain_read",
++    # 随安装复制到目标仓库的校验脚本（T-037/T-062）：仓库内规范路径，与安装包 scripts/ 同口径
++    ".agov/scripts/verify.py": "_plain_read",
++    ".agov/scripts/check_knowledge.py": "_plain_read",
++    ".agov/scripts/check_all.py": "_check_all_spec",
+     "tools/check_consistency.py": "_plain_read",
+     "scripts/verify.py": "_plain_read",
+     "scripts/check_knowledge.py": "_plain_read",
+@@ -480,7 +484,8 @@ def _install_spec(args: list, env: dict) -> dict:
+         only = comps or None               # 空串/纯逗号：install.py 视为全量
+     base = str(tval).rstrip("/\\")
+     targets = [tval, *(base + "/.agov/" + name for name in (
+-        "UPSTREAM.md", "CHANGELOG.md", "INSTALLATION.json", ".install-journal.json", ".install-lock.db"))]
++        "UPSTREAM.md", "CHANGELOG.md", "INSTALLATION.json", ".install-journal.json",
++        ".install-lock.db", "scripts"))]
+     if only is None:
+         targets += [base + "/.agov/hook", base + "/.agov/docs", base + "/.agov/knowledge",
+                     base + "/.gitignore", base + "/AGENTS.md"]
+diff --git a/.agov/hook/selftest.py b/.agov/hook/selftest.py
+index 0bb741d..b013ed2 100644
+--- a/.agov/hook/selftest.py
++++ b/.agov/hook/selftest.py
+@@ -1470,6 +1470,11 @@ def _():
+         "py -3 .agov/docs/ai_doc.py --help",
+         "py -3 .agov/docs/ai_doc.py edit --help",
+         "py -3 scripts/check_knowledge.py --help",
++        "py -3 .agov/scripts/verify.py --target .",
++        "py -3 .agov/scripts/verify.py --help",
++        "py -3 .agov/scripts/check_knowledge.py --target . --strict",
++        "py -3 .agov/scripts/check_knowledge.py --help",
++        "py -3 .agov/scripts/check_all.py --help",
+     )
+     for cmd in allow:
+         for m in ("plan", "build"):
+@@ -1512,6 +1517,23 @@ def _():
+                 {"tool": "RunCommand", "tool_input": {"command": cmd}}, mode=m)
+             eq(code, C.DENY, "%s (%s)" % (cmd, m))
+             eq(rule, "R-STATE-WRITE", "%s (%s)" % (cmd, m))
++    # 随安装入库的 .agov/scripts：verify/check_knowledge 只读放行；check_all 非 --verify 为 exec
++    acmd = "py -3 .agov/scripts/check_all.py --target ."
++    code, rule, _, hint = gate.decide(
++        {"tool": "RunCommand", "tool_input": {"command": acmd}}, mode="plan")
++    eq(code, C.DENY, ".agov/scripts/check_all.py 普通执行 plan 拒")
++    if "check_all" not in hint:
++        raise AssertionError(".agov/scripts/check_all.py plan 拒绝提示缺少 check_all：%s" % hint)
++    code, rule, _, _ = gate.decide(
++        {"tool": "RunCommand", "tool_input": {"command": acmd}}, mode="build")
++    eq(code, C.ALLOW, ".agov/scripts/check_all.py build 放行: %s" % rule)
++    for cmd in ("py -3 .agov/scripts/check_all.py --target . --verify",
++                "py -3 .agov/scripts/check_all.py --verify"):
++        for m in ("plan", "build"):
++            code, rule, _, _ = gate.decide(
++                {"tool": "RunCommand", "tool_input": {"command": cmd}}, mode=m)
++            eq(code, C.DENY, "%s (%s)" % (cmd, m))
++            eq(rule, "R-STATE-WRITE", "%s (%s)" % (cmd, m))
+ 
+ 
+ @case("57 ai_doc 写目标与自由文本分离，--out 受保护/动态目标拒绝")
+@@ -1924,6 +1946,13 @@ def _():
+             {"tool": "RunCommand", "tool_input": {"command": cmd}}, mode="build")
+         eq(code, C.DENY, "%s -> %s" % (cmd, rule))
+         eq(rule, "R-UNRESOLVED-TARGET", cmd)
++    # install 写面包含 .agov/scripts（所有 --only/全量分支都会同步校验脚本）
++    for args_list in (["--target", "."], ["--target", ".", "--only", "docs"],
++                      ["--target", ".", "--only", "knowledge"],
++                      ["--target", ".", "--only", "hook"]):
++        spec = E.dispatch("scripts/install.py", args_list, {}) or {}
++        if not any(str(t).endswith("/.agov/scripts") for t in spec.get("targets", [])):
++            raise AssertionError("install 写面应含 .agov/scripts（%r）：%r" % (args_list, spec))
+ 
+     inst = C.repo_root() / "skill" / "scripts" / "install.py"
+     if inst.is_file():
+diff --git a/.agov/hook/sqlite_ro.py b/.agov/hook/sqlite_ro.py
+index eb18cbd..a49d737 100644
+--- a/.agov/hook/sqlite_ro.py
++++ b/.agov/hook/sqlite_ro.py
+@@ -21,7 +21,6 @@ from pathlib import Path
+ 
+ import _common as C
+ 
+-DEFAULT_LIMIT = C.limit("sql_default_limit")
+ MAX_LIMIT = C.limit("sql_limit_max")
+ MAX_SQL = C.limit("sql_max")
+ DENY_FUNCS = {"load_extension", "writefile", "readfile", "edit", "fts3_tokenizer"}
+diff --git "a/skill/references/04-\346\216\222\351\232\234\344\270\216\351\252\214\346\224\266.md" "b/skill/references/04-\346\216\222\351\232\234\344\270\216\351\252\214\346\224\266.md"
+index 60f5671..3f24435 100644
+--- "a/skill/references/04-\346\216\222\351\232\234\344\270\216\351\252\214\346\224\266.md"
++++ "b/skill/references/04-\346\216\222\351\232\234\344\270\216\351\252\214\346\224\266.md"
+@@ -120,7 +120,8 @@ mode    build，93 秒前，有效       # 最近一次判定的模式与年龄
+ | `cat xxx` 被拒 | plan 下只放行只读能力命令 | 用 `Read` 工具读文件 |
+ | 自定义脚本 / 未命中白名单的 `python -c` / `node -e` 被拒 | 任意代码无法静态判定只读，属设计拒绝；知识库「可执行检查」的自定义脚本同样。`python -c` 仅放行 `py_analysis.readonly_expr` 严格白名单（json/re/math/datetime/pathlib/collections/itertools/string 只读属性与只读方法、只读 open；拒绝 os/sqlite3/json.dump/写方法/dunder/getattr/动态调用） | 纯读 JSON/文本表达式可直接 `py -3 -c`；其他只读查看用 Read/Grep/白名单命令或 `sqlite_ro.py`；检查脚本放到 build 授权轮/交付链路执行，未执行记 `blocked-check` 挂起项，不要换写法重试 |
+ | `awk` 被拒 | 只有 program 不含写/管道/`system()`/重定向时保守只读放行；`-f` 程序文件、`-i inplace`（按写）或含上述构造时拒绝/按写 | 简单 `awk '{print $1}' f` 在 plan 放行；写回文件用 build 或 `awk -i inplace`（受保护路径仍拒） |
+-| `check_all.py` 在 plan 被拒 / `--verify` 被拒 | 普通执行会跑编译并写 docs 库（exec）；`--verify` 会执行条目 verify，归 `R-STATE-WRITE` | plan 只读用 `ai_doc.py --read-only check` 或 `doctor.py`；`--verify` 仅人工终端/CI |
++| `.agov/scripts/check_all.py`（或安装包 `scripts/check_all.py`）在 plan 被拒 / `--verify` 被拒 | 普通执行会跑编译并写 docs 库（exec）；`--verify` 会执行条目 verify，归 `R-STATE-WRITE` | plan 只读用 `ai_doc.py --read-only check` 或 `doctor.py`；`--verify` 仅人工终端/CI |
++| plan 下 `.agov/scripts/verify.py` / `.agov/scripts/check_knowledge.py` 被拒（旧版） | 旧 `script_effects.CANONICAL` 未登记随安装入库的校验脚本，按未知脚本归 `exec`；新版已登记 `.agov/scripts/*`（与安装包 `scripts/*` 同口径），`_install_spec` 写面含 `.agov/scripts` | 同步新版；plan 只读校验用 `.agov/scripts/verify.py --target .` / `.agov/scripts/check_knowledge.py --target .`；`.agov/scripts/check_all.py` 普通执行需 build，`--verify` 仅人工终端/CI |
+ | `pending.py resolve/drop` 在 plan 被拒 | 挂起账本只允许 plan 登记/查看（`add`/`list`），关闭/放弃只能在 build 落盘或给理由 | 在 build 轮 drain 后 `resolve --ref`（必填，无引用改 `drop --reason`）；plan 用 `pending.py add --kind proposed` 记录 |
+ | build 下 `pending.py add --kind proposed/todo` 被拒（`R-PENDING-PROPOSED`） | 跨轮待办只归 `T-xxx`，pending 只留本轮未闭环项 | 直接 `ai_doc.py new --kind todo --section 目标=... --section 验收=... --status 待办`；plan 阶段暂存的 proposed 用 `ai_doc.py promote-pending` 转正并自动 resolve |
+ | `pending.py add` 报锁文件无法打开 / 被其他进程占用 | 前者多为状态目录权限/只读/杀软占用（保留 errno/winerror，重试通常无效）；后者是并发写锁竞争（可稍后重试） | 打开失败先人工检查权限或残留占用；锁竞争稍后重试或错开并发写入；重号/坏行仍需人工核对原始账本 |

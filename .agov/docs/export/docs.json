@@ -5695,7 +5695,7 @@
       "status": "生效",
       "seq": 62,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "tools/build_zipapp.py;skill/scripts/install.py;.github/workflows/release.yml;skill/assets/install.cmd",
@@ -5717,7 +5717,7 @@
           "seq": 3,
           "kind": "验证",
           "heading": "验证",
-          "body": "T3：临时空目标与已装目标实测 agov.pyz（全新安装写齐 .agov/.trae/.codex/.pi/AGENTS.md 并输出对齐指令；重跑走升级、0 文件复制、保留 AGENTS.md 与 knowledge）；tools/ci.py 含 zipapp 冒烟与 SNAPSHOT/verify 30/30 全通过；真实 Release 附件待首次 tag 推送后验证（T-041）。"
+          "body": "T3：临时空目标与已装目标实测 agov.pyz（全新安装写齐 .agov/.trae/.codex/.pi/AGENTS.md 并输出对齐指令；重跑走升级、0 文件复制、保留 AGENTS.md 与 knowledge）；tools/ci.py 含 zipapp 冒烟与 SNAPSHOT/verify 30/30 全通过；真实 Release 附件待首次 tag 推送后验证（T-041）。\n2026-12-27 T-041 发布链路实测（进行中）：Release v2026-12-27 页面存在；latest/download/agov.pyz 下载 200（580758B，sha256 前缀 74987b324367b314）；临时目标新装/升级 rc=0，AGENTS.md 与 .agov/knowledge 保留、UPSTREAM 本次更新行存在；verify 25/27（新装骨架 AGENTS 占位符 2 项未过，待已填目标复跑）。"
         }
       ],
       "outgoing": [],
@@ -5731,6 +5731,11 @@
               "section": "验证",
               "seq": 3,
               "line": 1
+            },
+            {
+              "section": "验证",
+              "seq": 3,
+              "line": 2
             }
           ]
         }
@@ -5761,6 +5766,11 @@
           "rev": 2,
           "ts": "2026-12-26T19:58:07",
           "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T00:58:15",
+          "op": "update"
         }
       ]
     },
@@ -5771,7 +5781,7 @@
       "status": "生效",
       "seq": 63,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": "skill/scripts/install.py;skill/assets/UPSTREAM.md.template;skill/scripts/check_all.py",
@@ -5793,7 +5803,7 @@
           "seq": 3,
           "kind": "验证",
           "heading": "验证",
-          "body": "T3：agov.pyz 全新安装输出「【贴给 AI 的对齐指令】」；重跑 UPSTREAM.md 出现「本次更新」行、INSTALLATION.json 出现 package_version/previous_version；ci.py 断言 UPSTREAM 不含临时解包目录路径；check_consistency.py 守卫 UPSTREAM 模板占位符。"
+          "body": "T3：agov.pyz 全新安装输出「【贴给 AI 的对齐指令】」；重跑 UPSTREAM.md 出现「本次更新」行、INSTALLATION.json 出现 package_version/previous_version；ci.py 断言 UPSTREAM 不含临时解包目录路径；check_consistency.py 守卫 UPSTREAM 模板占位符。\n2026-12-27 agov.pyz 单文件安装器下载实测：GitHub latest/download 200，580758B；临时目标安装与升级 rc=0，.agov/scripts 就位、AGENTS.md/knowledge 保留、UPSTREAM 更新行可见；verify 25/27（骨架 AGENTS 占位符未过），待已填 AGENTS 目标复验。"
         }
       ],
       "outgoing": [],
@@ -5820,6 +5830,11 @@
           "rev": 1,
           "ts": "2026-12-26T19:58:12",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-27T00:58:16",
+          "op": "update"
         }
       ]
     },
@@ -10519,7 +10534,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-27 文档子代理：P3 文档合并（有边界不重写规范）——主真源收敛为 references/01（验证档/判定顺序/授权与注入分层）与 references/03（文档、知识库、收尾回执、挂起账本）；AGENTS.md 压缩至 5988 字符（≤6000 软预算、最长行 ≤240）并保留命令表与工具设计宗旨，AGENTS.md.template/skill/assets/example-AGENTS.md 同步回执四行、验证档缩写与 T 自解释；docs/使用说明书.md、skill/SKILL.md、README.md、references/01/03/04/05、prompts/06/07、.agov/knowledge/README.md 去掉重复规范全文，改为短引用/指针；修正 WorkBuddy/Codex 旧 fail-open 与「非 0/非 2 退出」矛盾口径，校验脚本路径统一 .agov/scripts/（安装包 scripts/install.py 为合法安装入口），同步 .agov/AGENTS.md.template 与 .agov/UPSTREAM.md。P4 记录体系文档化：挂起项 kind 以 pending.py 的 KINDS 为准（proposed/deferred/placeholder/limit/defect/blocked-check；旧 todo 仅 proposed 兼容别名），同步 references/03、prompts/06、AGENTS/模板/示例与使用说明书；新增 T 标题/目标/验收自解释、不复述 P-xxx 原文约束（写入 references/03 挂起账本/转正/收尾三问与各短引用）；回执/收尾沉淀真源收敛到 references/03「任务收尾与知识沉淀」「回执格式」，references/01 与其它文档只留短引用；未改 pending.py 代码，无需改码。P2 文档侧承接：references/04 新增「限制键与配置覆盖」表（既有 15 键 + cmd_digest_max/error_detail_max/agents_max_chars/hook_timeout_ms/knowledge_max_range_span，_common.LIMITS 为真源，说明截断/拒绝超限行为与 config.json limits 覆盖、doctor 生效表），README 已知限制、使用说明书 §6、references/03 同步；check_knowledge.py 的 MAX_RANGE_SPAN/knowledge_max_range_span 可配口径写入 references/03 与 .agov/knowledge/README.md；P2 代码本身（hook 补丁、check_knowledge 读取 limits）由另一代理落地，本记录不声称其已完成。验证：py -3 tools/check_consistency.py PASS；py -3 .agov/docs/selftest_docs.py 46/46；py -3 .agov/docs/ai_doc.py check 0 项不通过。\n2026-12-27 本轮（决策 3A）：P3 文档合并去重与 P4 记录体系文档已完成（主真源 references/01/03/04，AGENTS 5988 字符，回执真源收敛，T 自解释约定，pending 归属说明）；P2 非保护文件机械清理（selftest_docs 去重 helper、preview 列表渲染去重、check_all/check_knowledge 合并重复函数）已完成，行为不变；hook 死码与 feedback 诊断精简、pending kind 改名仍留待后续。"
+          "body": "2026-12-27 文档子代理：P3 文档合并（有边界不重写规范）——主真源收敛为 references/01（验证档/判定顺序/授权与注入分层）与 references/03（文档、知识库、收尾回执、挂起账本）；AGENTS.md 压缩至 5988 字符（≤6000 软预算、最长行 ≤240）并保留命令表与工具设计宗旨，AGENTS.md.template/skill/assets/example-AGENTS.md 同步回执四行、验证档缩写与 T 自解释；docs/使用说明书.md、skill/SKILL.md、README.md、references/01/03/04/05、prompts/06/07、.agov/knowledge/README.md 去掉重复规范全文，改为短引用/指针；修正 WorkBuddy/Codex 旧 fail-open 与「非 0/非 2 退出」矛盾口径，校验脚本路径统一 .agov/scripts/（安装包 scripts/install.py 为合法安装入口），同步 .agov/AGENTS.md.template 与 .agov/UPSTREAM.md。P4 记录体系文档化：挂起项 kind 以 pending.py 的 KINDS 为准（proposed/deferred/placeholder/limit/defect/blocked-check；旧 todo 仅 proposed 兼容别名），同步 references/03、prompts/06、AGENTS/模板/示例与使用说明书；新增 T 标题/目标/验收自解释、不复述 P-xxx 原文约束（写入 references/03 挂起账本/转正/收尾三问与各短引用）；回执/收尾沉淀真源收敛到 references/03「任务收尾与知识沉淀」「回执格式」，references/01 与其它文档只留短引用；未改 pending.py 代码，无需改码。P2 文档侧承接：references/04 新增「限制键与配置覆盖」表（既有 15 键 + cmd_digest_max/error_detail_max/agents_max_chars/hook_timeout_ms/knowledge_max_range_span，_common.LIMITS 为真源，说明截断/拒绝超限行为与 config.json limits 覆盖、doctor 生效表），README 已知限制、使用说明书 §6、references/03 同步；check_knowledge.py 的 MAX_RANGE_SPAN/knowledge_max_range_span 可配口径写入 references/03 与 .agov/knowledge/README.md；P2 代码本身（hook 补丁、check_knowledge 读取 limits）由另一代理落地，本记录不声称其已完成。验证：py -3 tools/check_consistency.py PASS；py -3 .agov/docs/selftest_docs.py 46/46；py -3 .agov/docs/ai_doc.py check 0 项不通过。\n2026-12-27 本轮（决策 3A）：P3 文档合并去重与 P4 记录体系文档已完成（主真源 references/01/03/04，AGENTS 5988 字符，回执真源收敛，T 自解释约定，pending 归属说明）；P2 非保护文件机械清理（selftest_docs 去重 helper、preview 列表渲染去重、check_all/check_knowledge 合并重复函数）已完成，行为不变；hook 死码与 feedback 诊断精简、pending kind 改名仍留待后续。\n2026-12-27 决策 1A/2A 落地：可证明死码删除（_common._abs_cmp/REASON_HINT_MAX/feedback_dir、cmd_policy._build_root_abs、net_guard.loopback_target 等）与 feedback 诊断输出精简（合并聚合/紧凑计数，--json 与事件契约不变）；gate/cmd_policy git/只读判定规则、pending.KINDS 未改；补丁 tools/tail-cleanup.patch 待人工终端 release.py 应用后关闭。"
         }
       ],
       "outgoing": [],
@@ -10582,6 +10597,11 @@
         {
           "rev": 3,
           "ts": "2026-12-27T00:22:19",
+          "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T00:58:13",
           "op": "update"
         }
       ]
@@ -11300,7 +11320,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-27 release 已推送 tag v2026-12-27；待 GitHub Actions 产出 agov.pyz 与下载验证（外部条件）。"
+          "body": "2026-12-27 release 已推送 tag v2026-12-27；待 GitHub Actions 产出 agov.pyz 与下载验证（外部条件）。\n2026-12-27 实测：GitHub Release v2026-12-27 页面存在；releases/latest/download/agov.pyz 下载 HTTP 200（580758 字节，zipapp #!）；%TEMP% 临时目标新装与升级均 rc=0，.agov/scripts 5 脚本就位，AGENTS.md 标记与 .agov/knowledge 文件保留，.agov/UPSTREAM.md 含本次更新行；verify 25/27（新装骨架 AGENTS 未填占位符导致 2 项未过，待已填 AGENTS 目标复跑）。未碰 fall。"
         }
       ],
       "outgoing": [],
@@ -11338,6 +11358,11 @@
               "section": "验证",
               "seq": 3,
               "line": 1
+            },
+            {
+              "section": "验证",
+              "seq": 3,
+              "line": 2
             }
           ]
         },
@@ -11365,6 +11390,11 @@
         {
           "rev": 2,
           "ts": "2026-12-27T00:38:46",
+          "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T00:58:14",
           "op": "update"
         }
       ]
@@ -12888,6 +12918,12 @@
           "kind": "验收",
           "heading": "验收",
           "body": "临时副本给 script_effects.py 增 .agov/scripts/verify.py、check_knowledge.py 只读映射、.agov/scripts/check_all.py 走 _check_all_spec、_install_spec 目标含 .agov/scripts；selftest 107/107、check_consistency；补丁交人工终端 release；hook README 与 references/04 同步。"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-27 补丁 tools/tail-cleanup.patch 已备（全新 HEAD 副本零 fuzz；selftest 107/107、selftest_docs 46/46、check_consistency PASS）：script_effects 增 .agov/scripts 映射与 install 写面，README/references/04 同步；待人工终端 release.py 应用。"
         }
       ],
       "outgoing": [],
@@ -12914,6 +12950,11 @@
           "rev": 1,
           "ts": "2026-12-27T00:22:07",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-27T00:58:13",
+          "op": "update"
         }
       ]
     }
