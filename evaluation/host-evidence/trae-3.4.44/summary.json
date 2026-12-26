@@ -1,0 +1,175 @@
+{
+  "captured_at": "2026-12-27",
+  "host": {
+    "product": "Trae CN",
+    "version": "3.4.44",
+    "file_version": "2.3.124243",
+    "os": "Windows 11 10.0.26300",
+    "powershell": "5.1.26100.10248",
+    "workspace": "<repo>",
+    "hook_config": ".trae/hooks.json",
+    "subscribed_events": [
+      "UserPromptSubmit",
+      "PreToolUse"
+    ],
+    "hook_timeout_ms": 30000,
+    "hook_exec_env": "Sandbox"
+  },
+  "event_schema_observed": {
+    "UserPromptSubmit": {
+      "present": [
+        "agent_id",
+        "agent_type",
+        "cwd",
+        "hook_event_name",
+        "prompt",
+        "session_id",
+        "workspace_roots"
+      ],
+      "absent": [
+        "turn_id",
+        "tool_use_id",
+        "parent_session_id",
+        "permission_mode"
+      ],
+      "agent_id_agent_type_values": [
+        "solo_agent"
+      ]
+    },
+    "PreToolUse": {
+      "present": [
+        "agent_id",
+        "agent_type",
+        "cwd",
+        "hook_event_name",
+        "llm_tool_name",
+        "session_id",
+        "tool_input",
+        "tool_name",
+        "tool_use_id",
+        "workspace_roots"
+      ],
+      "absent": [
+        "turn_id",
+        "parent_session_id",
+        "permission_mode"
+      ],
+      "agent_id_agent_type_values": [
+        "solo_agent"
+      ]
+    },
+    "not_delivered": [
+      "宿主权限/审批结果（无 PermissionRequest 订阅）",
+      "工具执行结果（无 PostToolUse 订阅）"
+    ]
+  },
+  "host_log_schema": {
+    "fields": [
+      "Source",
+      "Session",
+      "Agent",
+      "Event",
+      "Hook",
+      "Command",
+      "CWD",
+      "Timeout",
+      "ExecEnv",
+      "stdin",
+      "Status",
+      "Exit Code",
+      "Duration"
+    ],
+    "status_values": [
+      "Finished",
+      "TimedOut"
+    ],
+    "note": "仅 host 侧日志可见 ExecEnv/Timeout/Duration/Status/Exit Code；hook 进程 stdin 无这些字段"
+  },
+  "observed_logs": {
+    "files": 4,
+    "events": {
+      "UserPromptSubmit": 17,
+      "PreToolUse": 2218
+    },
+    "exit_codes": {
+      "0": 2168,
+      "2": 11,
+      "-1": 51,
+      "null": 5
+    },
+    "tool_name_counts": {
+      "RunCommand": 441,
+      "Read": 730,
+      "Grep": 256,
+      "Glob": 68,
+      "Write": 98,
+      "Edit": 620
+    },
+    "duration_ms_agent_kit": {
+      "n": 139,
+      "min": 2618,
+      "median": 3959,
+      "p90": 5927,
+      "max": 7215
+    },
+    "duration_ms_other_repo": {
+      "n": 2091,
+      "min": 2294,
+      "median": 3385,
+      "p90": 10939,
+      "max": 33162
+    },
+    "timeouts_observed": {
+      "status": "TimedOut",
+      "exit_code": "-1",
+      "count_other_repo": 51,
+      "block_behavior_after_timeout": "未知（host 日志只记 TimedOut/-1，未记录工具是否执行）"
+    }
+  },
+  "live_probes_2026_12_27": {
+    "covered_tools_observed": [
+      "Read",
+      "Grep",
+      "Glob",
+      "Write",
+      "Edit",
+      "RunCommand(llm_tool_name=Shell)"
+    ],
+    "not_covered_live_probed": {
+      "DeleteFile": "在 %TEMP% 探针文件上调用 DeleteFile：删除成功（1 permanently deleted），无 PreToolUse 日志/无 audit 记录；当前 activeProfileId=auto_approval，deleteToolApproval 未生效、无审批弹窗",
+      "TodoWrite": "调用后无 PreToolUse 日志/无 audit 记录",
+      "ToolSearch": "调用后无 PreToolUse 日志/无 audit 记录",
+      "DeferExecuteTool": "调用 get_goal 后无 PreToolUse 日志/无 audit 记录",
+      "Agent(外层)": "派发子代理时无 PreToolUse 日志/无 audit 记录"
+    },
+    "subagent_lineage": {
+      "parent_agent_call_hooked": false,
+      "subagent_tool_calls_hooked": true,
+      "session_id_same_as_parent": true,
+      "agent_id_agent_type": "solo_agent（与父会话一致，无法区分父子）",
+      "parent_session_id_present": false,
+      "mode_inheritance": "沿用父 session 槽：父 build 下子代理 Shell(echo) 放行（同 session_id=build 槽）",
+      "subagent_prompt_event": "未观察到子代理 UserPromptSubmit 事件（日志中 UserPromptSubmit 仅用户消息 1 次）"
+    },
+    "protected_path_write": "Write .agov/hook/<probe> 被拒：Exit Code 2，R-PROTECTED，模型侧收到 stderr 原因，文件未创建，audit host=true decision=deny",
+    "context_handoff": "UserPromptSubmit stdout JSON 的 hookSpecificOutput.additionalContext 已注入模型上下文（会话首条消息可见判定头与 export 摘要）；槽 host_prompt=true/context_briefed=true",
+    "interpreter_startup": {
+      "real_session_runtime_python": "<USER>/AppData/Local/Python/pythoncore-3.14-64/python.exe",
+      "python_version": [
+        3,
+        14,
+        6
+      ],
+      "state_source_real": "git",
+      "template_from_subdir": "exit 0（git rev-parse 定位仓库根生效）",
+      "template_missing_script": "exit 2，stderr: agent-governance: missing <hook>",
+      "template_missing_python": "exit 2，stderr: agent-governance: python.exe not found on PATH"
+    },
+    "state_dir_readonly": {
+      "state_path_is_file": "gate/mode 均 exit 2 fail-closed（R-GATE-CRASH / R-MODE-CRASH）",
+      "acl_readonly_dir": "gate 仍按规则判定（Read 放行 exit 0、plan Write 拒绝 exit 2），stderr 警告「[agent-hook] 审计不可写（13）」；mode.py 写槽失败 exit 2 R-MODE-CRASH → 槽不更新、后续回落 plan"
+    },
+    "trust_after_wiring_change": "观察：2026-12-25 会话用旧模板命令执行；.trae/hooks.json 于 2026-12-27 00:25 更新为当前命令（Fail-open exit 2 加固）后，2026-12-27 02:59 新会话日志显示新命令已执行（host=true 审计、host_prompt=true 槽）。Trae UI 信任状态与是否需人工重新信任无法从仓库/host 日志证明 → 未知。",
+    "missing_fields_checks": "已由 probe-results.json 覆盖：无 tool_name→R-GATE-NOEVENT；无 session_id 的写→R-PLAN-WRITE（按 plan）；无 tool_use_id→call=null linked=false；UserPromptSubmit 无 session_id→按 plan 输出且不写槽；无 prompt→空消息 plan(empty)"
+  }
+}

@@ -11,7 +11,7 @@
         ".agov/docs/view_template.html": "f8149dab95a6de43fdfc356bd84fd78b9d38ce06b10cc8b247f397eb702b54fa"
       },
       "result": "匹配来源包",
-      "source": "assets/SNAPSHOT.txt sha256=d96cf2418dc8"
+      "source": "assets/SNAPSHOT.txt sha256=e6f0fd70eba4"
     },
     "hook": {
       "files": {
@@ -29,13 +29,13 @@
         ".agov/hook/proc_guard.py": "161c83db373b25f4fc040804256b4a6fab9d0b024314c990efaa808f86ac4e85",
         ".agov/hook/py_analysis.py": "54033fc9c1dcb2807ba3f797254476c13afd3d2c942d5ca8c231e72a6f14fed4",
         ".agov/hook/script_effects.py": "31e34256fe3a8fc9831a0546c0fdb3a90c3a569535b3ef1610647011b2b6cb46",
-        ".agov/hook/selftest.py": "e897d68dfaf198fcd1b2388280d005aef134af67e1cab56e80e726b80abbd5b3",
+        ".agov/hook/selftest.py": "71304a6b5c542777f072cb6a11f81519f9c9d52ee2c5855797b3683323f3fec4",
         ".agov/hook/shell_lex.py": "06de216b0cece8b852ad37b9cc8ed4ce25acf92424613b490c5c1da38e400422",
         ".agov/hook/sqlite_ro.py": "407f155ffebd4f9c5692e0a32267be2073cc77633fb2986bbabc0c2840a2d722",
         ".agov/hook/trigger_digest.py": "0b38c98559ecf6c30c2b8d4c05ebbf6e363bfed3ba44d148bda4f07a177469c0"
       },
       "result": "匹配来源包",
-      "source": "assets/SNAPSHOT.txt sha256=d96cf2418dc8"
+      "source": "assets/SNAPSHOT.txt sha256=e6f0fd70eba4"
     },
     "knowledge": {
       "files": {

@@ -1,0 +1,81 @@
+# Trae CN 3.4.44 agent-hooks.log 脱敏摘录（host 侧原始日志，非仓库状态）
+# 原日志路径：%APPDATA%/Trae CN/logs/<run>/Modular/agent-hooks.log
+# 日志字段：Source/Session/Agent/Event/Hook/Command/CWD/Timeout/ExecEnv/stdin/Status/Exit Code/Duration
+# session_id 已替换为占位；仓库/Temp 路径已脱敏；长命令截断；prompt 仅保留首 200 字符。
+
+--- agent-hooks.log excerpt : 当前会话 UserPromptSubmit：additionalContext 被模型上下文消费 ---
+Source: Personal
+Session: sample-session-0001
+Agent: solo_agent (solo_agent)
+Event: UserPromptSubmit
+Hook: <repo>\.trae\hooks.json:UserPromptSubmit:0:0
+Command: $root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $hook = Join-Path $root '.agov/hook/mode.py'; if (!(Test-Path -LiteralPath $hook -PathType Leaf)) { [Console]::Erro ...
+CWD: <repo>
+Timeout: 30000ms
+ExecEnv: Sandbox
+Status: Finished
+Exit Code: 0
+Duration: 4459ms
+stdin: {"prompt": "做T026.do", "session_id": "sample-session-id", "cwd": "<repo>", "hook_event_name": "UserPromptSubmit", "workspace_roots": ["<repo>"], "agent_id": "solo_agent", "agent_type": "solo_agent"}
+
+--- agent-hooks.log excerpt : 实时 Write 受保护路径拒绝：Exit Code 2，工具被阻断 ---
+Source: Personal
+Session: sample-session-0001
+Agent: solo_agent (solo_agent)
+Event: PreToolUse
+Hook: <repo>\.trae\hooks.json:PreToolUse:0:0
+Command: $root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $hook = Join-Path $root '.agov/hook/gate.py'; if (!(Test-Path -LiteralPath $hook -PathType Leaf)) { [Console]::Erro ...
+CWD: <repo>
+Timeout: 30000ms
+ExecEnv: Sandbox
+Status: Finished
+Exit Code: 2
+Duration: 5927ms
+stdin: {"tool_use_id": "sample-tool-use-id", "tool_name": "Write", "llm_tool_name": "Write", "tool_input": {"file_path": "<repo>\\.agov\\hook\\t026-live-denied.txt", "content": "probe"}, "session_id": "sample-session-id", "cwd": "<repo>", "hook_event_name": "PreToolUse", "workspace_roots": ["<repo>"], "agent_id": "solo_agent", "agent_type": "solo_agent"}
+
+--- agent-hooks.log excerpt : 子代理内部 Read：Session/Agent 与父会话一致，无 parent 信息 ---
+Source: Personal
+Session: sample-session-0001
+Agent: solo_agent (solo_agent)
+Event: PreToolUse
+Hook: <repo>\.trae\hooks.json:PreToolUse:0:0
+Command: $root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $hook = Join-Path $root '.agov/hook/gate.py'; if (!(Test-Path -LiteralPath $hook -PathType Leaf)) { [Console]::Erro ...
+CWD: <repo>
+Timeout: 30000ms
+ExecEnv: Sandbox
+Status: Finished
+Exit Code: 0
+Duration: 4613ms
+stdin: {"tool_use_id": "sample-tool-use-id", "tool_name": "Read", "llm_tool_name": "Read", "tool_input": {"file_path": "<repo>\\.agov\\UPSTREAM.md", "limit": 3}, "session_id": "sample-session-id", "cwd": "<repo>", "hook_event_name": "PreToolUse", "workspace_roots": ["<repo>"], "agent_id": "solo_agent", "agent_type": "solo_agent"}
+
+--- agent-hooks.log excerpt : 子代理内部 Shell：同一会话槽，继承 build ---
+Source: Personal
+Session: sample-session-0001
+Agent: solo_agent (solo_agent)
+Event: PreToolUse
+Hook: <repo>\.trae\hooks.json:PreToolUse:0:0
+Command: $root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $hook = Join-Path $root '.agov/hook/gate.py'; if (!(Test-Path -LiteralPath $hook -PathType Leaf)) { [Console]::Erro ...
+CWD: <repo>
+Timeout: 30000ms
+ExecEnv: Sandbox
+Status: Finished
+Exit Code: 0
+Duration: 4825ms
+stdin: {"tool_use_id": "sample-tool-use-id", "tool_name": "RunCommand", "llm_tool_name": "Shell", "tool_input": {"command": "echo t026-subagent-probe", "description": "输出探针字符串"}, "session_id": "sample-session-id", "cwd": "<repo>", "hook_event_name": "PreToolUse", "workspace_roots": ["<repo>"], "agent_id": "solo_agent", "agent_type": "solo_agent"}
+
+--- agent-hooks.log excerpt : fall 仓库会话超时样本：30s 超时被杀，Status TimedOut / Exit Code -1 ---
+Source: Personal
+Session: 6b2f744f9de515edcf7c93f5
+Agent: solo_agent (solo_agent)
+Event: PreToolUse
+Hook: d:\Program\program\fall\.trae\hooks.json:PreToolUse:0:0
+Command: $root = git rev-parse --show-toplevel 2>$null; if ($LASTEXITCODE -ne 0) { $root = (Get-Location).Path }; $python = Get-Command python.exe -CommandType Application -All -ErrorAction SilentlyContinue | Where-Object { $_.So ...
+CWD: d:\Program\program\fall
+Timeout: 30000ms
+ExecEnv: Sandbox
+Status: TimedOut
+Exit Code: -1
+Duration: 30963ms
+stdin: {"tool_use_id": "sample-tool-use-id", "tool_name": "Read", "llm_tool_name": "Read", "tool_input": {"file_path": "d:\\Program\\program\\fall\\data\\src\\main\\java\\com\\couldman\\fall\\data\\content\\GameContent.java"}, "session_id": "sample-session-id", "cwd": "d:\\Program\\program\\fall", "hook_event_name": "PreToolUse", "workspace_roots": ["<repo>"], "agent_id": "solo_agent", "agent_type": "solo_agent"}
+
+# 说明：本会话调用 DeleteFile、TodoWrite、ToolSearch、DeferExecuteTool、Agent（外层）均未产生 PreToolUse 日志块；四个日志文件共 2185 个事件块中 tool_name 仅出现 RunCommand/Read/Grep/Glob/Write/Edit。
