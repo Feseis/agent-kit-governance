@@ -2,7 +2,8 @@
 """本地全量校验：测试、AGENTS.md 形态、打包哈希、个人信息扫描、临时安装验证。
 
 用法：
-  python tools/ci.py
+  python tools/ci.py              # 全量校验
+  python tools/ci.py --timings    # 同校验内容，额外打印每步耗时
 退出码：0 全过 / 1 有不通过
 """
 from __future__ import annotations
@@ -17,6 +18,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -36,23 +38,51 @@ class CiError(Exception):
     pass
 
 
+TIMINGS: list = []
+
+
+def _record(label: str, start: float) -> None:
+    TIMINGS.append((label, time.perf_counter() - start))
+
+
+def timed(label: str, fn, *a, **kw):
+    """记录一步耗时（--timings 打开时打印）。"""
+    start = time.perf_counter()
+    try:
+        return fn(*a, **kw)
+    finally:
+        _record(label, start)
+
+
+def print_timings(total: float) -> None:
+    if not TIMINGS:
+        return
+    print("\n[ci] 耗时（--timings；顶层合计 %.1fs）" % total)
+    for label, seconds in TIMINGS:
+        print("  %6.1fs  %s" % (seconds, label))
+
+
 def run(label: str, args: list, extra_env: dict = None) -> None:
-    env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
-    if extra_env:
-        env.update(extra_env)
-    print("[ci] %s" % label)
-    proc = subprocess.run(
-        [PY] + [str(a) for a in args], cwd=str(ROOT),
-        capture_output=True, text=True, encoding="utf-8",
-        errors="replace", env=env, timeout=360)
-    if proc.returncode != 0:
-        if proc.stdout:
-            print(proc.stdout.rstrip())
-        if proc.stderr:
-            print(proc.stderr.rstrip(), file=sys.stderr)
-        raise CiError("%s 失败（退出码 %d）" % (label, proc.returncode))
-    lines = [ln for ln in (proc.stdout or "").splitlines() if ln.strip()]
-    print("  %s" % (lines[-1] if lines else "完成"))
+    start = time.perf_counter()
+    try:
+        env = dict(os.environ, PYTHONUTF8="1", PYTHONIOENCODING="utf-8")
+        if extra_env:
+            env.update(extra_env)
+        print("[ci] %s" % label)
+        proc = subprocess.run(
+            [PY] + [str(a) for a in args], cwd=str(ROOT),
+            capture_output=True, text=True, encoding="utf-8",
+            errors="replace", env=env, timeout=360)
+        if proc.returncode != 0:
+            if proc.stdout:
+                print(proc.stdout.rstrip())
+            if proc.stderr:
+                print(proc.stderr.rstrip(), file=sys.stderr)
+            raise CiError("%s 失败（退出码 %d）" % (label, proc.returncode))
+        lines = [ln for ln in (proc.stdout or "").splitlines() if ln.strip()]
+        print("  %s" % (lines[-1] if lines else "完成"))
+    finally:
+        _record("[ci] %s" % label, start)
 
 
 def sha12(path: Path) -> str:
@@ -256,7 +286,7 @@ def smoke_zipapp(pkg: Path, parent: Path) -> None:
     know = target / ".agov" / "knowledge" / "mykb"
     know.mkdir(parents=True, exist_ok=True)
     (know / "00-索引.md").write_text("keep\n", encoding="utf-8")
-    again = subprocess.run([PY, str(out)], cwd=str(target), capture_output=True, text=True,
+    again = subprocess.run([PY, str(out), "--no-verify"], cwd=str(target), capture_output=True, text=True,
                            encoding="utf-8", errors="replace", env=env, timeout=300)
     if again.returncode != 0 or "模式：升级" not in again.stdout:
         raise CiError("agov.pyz 重跑未走升级路径：%s" % ((again.stdout or "") + (again.stderr or "")))
@@ -324,8 +354,8 @@ def smoke_install(pkg: Path, parent: Path) -> None:
     gi = (target / ".gitignore").read_text(encoding="utf-8")
     if ".agov/view/" not in gi:
         raise CiError(".gitignore 未包含 .agov/view/")
-    run("安装验证", [pkg / "scripts" / "verify.py", "--target", target])
     check_reachability(pkg, target)
+    # 统一校验入口内部已覆盖 verify.py 的全部非自检检查（并显式跑两套自检），不再重复调 verify.py。
     run("统一校验入口", [pkg / "scripts" / "check_all.py", "--target", target])
 
     hooks_path = target / ".codex" / "hooks.json"
@@ -534,18 +564,21 @@ def smoke_install_recovery(pkg: Path, parent: Path):
 
 def main() -> int:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--timings", action="store_true",
+                        help="打印每步耗时（排障/优化用；不改变校验内容）")
     args = parser.parse_args()
     tmp_root = None
+    started = time.perf_counter()
     try:
         run("hook 自检", [ROOT / ".agov" / "hook" / "selftest.py"])
         run("文档自检", [ROOT / ".agov" / "docs" / "selftest_docs.py"])
-        check_agents()
+        timed("AGENTS.md 形态", check_agents)
         run("发布收尾脚本自检", [ROOT / "tools" / "release.py", "--help"])
         run("发布收尾脚本预演", [ROOT / "tools" / "release.py", "--dry-run",
                               "--skip-checks", "--skip-package"])
         run("文档协议一致性", [ROOT / "tools" / "check_consistency.py"])
         run("标识页与规则同源", [ROOT / "tools" / "build_whatis.py", "--check"])
-        check_source_no_personal_paths()
+        timed("个人信息扫描", check_source_no_personal_paths)
         if (ROOT / ".agov" / "docs" / "docs.db").exists():
             run("文档库校验", [ROOT / ".agov" / "docs" / "ai_doc.py", "check", "--verify"])
         else:
@@ -553,23 +586,26 @@ def main() -> int:
             print("  跳过（尚无 docs.db）")
         run("知识库校验", [ROOT / "skill" / "scripts" / "check_knowledge.py",
                           "--target", ROOT, "--strict"])
-        check_replay_audit()
+        timed("审计语料回放", check_replay_audit)
 
         tmp_root = Path(tempfile.mkdtemp(prefix="agkit-ci-"))
         # WorkBuddy 写用户级 settings.json：临时安装必须重定向到隔离目录，不能碰本机真实配置。
         os.environ["WORKBUDDY_CONFIG_DIR"] = str(tmp_root / "workbuddy-home")
         pkg = tmp_root / "agent-governance-installer"
-        run("打包", [ROOT / "tools" / "package.py", "--to", pkg])
-        check_snapshot(pkg)
-        check_no_personal_paths(pkg)
-        smoke_zipapp(pkg, tmp_root)
-        smoke_install(pkg, tmp_root)
+        # ci 开头已跑过 hook selftest，打包步骤不再重复跑同一套自检。
+        run("打包", [ROOT / "tools" / "package.py", "--to", pkg, "--skip-selftest"])
+        timed("SNAPSHOT 哈希校验", check_snapshot, pkg)
+        timed("产物个人信息扫描", check_no_personal_paths, pkg)
+        timed("agov.pyz 冒烟", smoke_zipapp, pkg, tmp_root)
+        timed("临时安装冒烟", smoke_install, pkg, tmp_root)
         print("\n全部通过")
         return 0
     except (CiError, subprocess.CalledProcessError) as exc:
         print("\n失败：%s" % exc, file=sys.stderr)
         return 1
     finally:
+        if args.timings:
+            print_timings(time.perf_counter() - started)
         if tmp_root and tmp_root.exists():
             shutil.rmtree(tmp_root, ignore_errors=True)
 

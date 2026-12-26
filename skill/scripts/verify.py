@@ -248,6 +248,8 @@ def main() -> int:
     p = argparse.ArgumentParser(description="verify agent-governance installation")
     p.add_argument("--target", required=True)
     p.add_argument("--inventory", action="store_true", help="只读核对实际安装组件")
+    p.add_argument("--skip-selftest", action="store_true",
+                   help="跳过两套自检子进程（调用方已跑过）；仍做规则层静态基线比对")
     p.add_argument("--skill-dir", default="",
                    help="技能包根目录（默认取 AGENT_GOVERNANCE_SKILL_DIR 或本脚本所在包）")
     args = p.parse_args()
@@ -494,29 +496,44 @@ def main() -> int:
     # 4 自检（同时比对产物基线用例数，防止旧规则层被误判为已同步）
     selftest = target / ".agov" / "hook" / "selftest.py"
     if selftest.exists():
-        proc = run([sys.executable, str(selftest)], target)
-        tail = (proc.stdout or "").strip().splitlines()
-        detail = tail[-1] if tail else ""
-        ok = proc.returncode == 0
-        m = re.search(r"(\d+)/(\d+)\s*通过", detail)
-        actual = int(m.group(1)) if m else None
         ref_self = skill_root / "assets" / ".agov" / "hook" / "selftest.py"
         baseline = None
         if ref_self.is_file():
             ref_text = ref_self.read_text(encoding="utf-8", errors="replace")
             baseline = len(re.findall(r"(?m)^@case\(", ref_text))
-        if baseline is not None and actual is not None and actual < baseline:
-            ok = False
-            detail = ("目标规则层 %d 组，低于产物基线 %d 组；请用产物 scripts/install.py "
-                      "--only hook --force --host none 升级（%s）" % (
-                          actual, baseline, detail))
-        check("selftest 全过", ok, detail)
+        if args.skip_selftest:
+            target_text = selftest.read_text(encoding="utf-8", errors="replace")
+            actual = len(re.findall(r"(?m)^@case\(", target_text))
+            ok = True
+            detail = "已跳过执行（--skip-selftest；静态用例 %d 组）" % actual
+            if baseline is not None and actual < baseline:
+                ok = False
+                detail = ("目标规则层 %d 组，低于产物基线 %d 组；请用产物 scripts/install.py "
+                          "--only hook --force --host none 升级（%s）" % (
+                              actual, baseline, detail))
+            check("selftest 全过", ok, detail)
+        else:
+            proc = run([sys.executable, str(selftest)], target)
+            tail = (proc.stdout or "").strip().splitlines()
+            detail = tail[-1] if tail else ""
+            ok = proc.returncode == 0
+            m = re.search(r"(\d+)/(\d+)\s*通过", detail)
+            actual = int(m.group(1)) if m else None
+            if baseline is not None and actual is not None and actual < baseline:
+                ok = False
+                detail = ("目标规则层 %d 组，低于产物基线 %d 组；请用产物 scripts/install.py "
+                          "--only hook --force --host none 升级（%s）" % (
+                              actual, baseline, detail))
+            check("selftest 全过", ok, detail)
 
     docs_selftest = target / ".agov" / "docs" / "selftest_docs.py"
     if docs_selftest.exists():
-        proc = run([sys.executable, str(docs_selftest)], target)
-        tail = (proc.stdout or "").strip().splitlines()
-        check("文档层自检全过", proc.returncode == 0, tail[-1] if tail else "")
+        if args.skip_selftest:
+            check("文档层自检全过", True, "已跳过执行（--skip-selftest）")
+        else:
+            proc = run([sys.executable, str(docs_selftest)], target)
+            tail = (proc.stdout or "").strip().splitlines()
+            check("文档层自检全过", proc.returncode == 0, tail[-1] if tail else "")
 
     # 5 闸门行为：plan 拒、build 放
     gate = target / ".agov" / "hook" / "gate.py"

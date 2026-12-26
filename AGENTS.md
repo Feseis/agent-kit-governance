@@ -17,7 +17,7 @@ agent-governance：给仓库提供「授权闸门 + 文档资产 + 短索引」�
 | 编译 | `py -3 -m compileall -q agent tools skill/scripts` | 工作目录 仓库根目录 |
 | 规则层自测 | `py -3 .agov/hook/selftest.py` | 期望 107/107 通过 |
 | 文档回归 | `py -3 .agov/docs/selftest_docs.py` | 期望 46/46 通过 |
-| 全量校验 | `py -3 tools/ci.py` | 自检 + AGENTS 形态 + 打包哈希 + 临时安装验证 |
+| 全量校验 | `py -3 tools/ci.py`（`--timings` 打印每步耗时） | 自检 + AGENTS 形态 + 打包哈希 + 临时安装验证 |
 | 打包 | `py -3 tools/package.py --to ..\agent-governance-installer --commit` | ci.py 全过后自动重建产物并提交/推送产物仓库 |
 | 单文件安装器 | `py -3 tools/build_zipapp.py` | 产出 `dist/agov.pyz`（GitHub Release 附件；推送 `v*` tag 后 Actions 自动构建） |
 | 人工发布收尾 | `py -3 tools/release.py` 或双击根目录 `release.cmd` | 人工终端：应用/清理 `tools/*.patch`→三项校验→重建产物 `../agent-governance-installer` 核对 SNAPSHOT→全宿主更新校验 timeout→提交并推送源仓库/产物仓库→自动打 `v<日期>` tag 推 tag 触发 Actions 出 `agov.pyz`（`--dry-run`/`--no-commit`/`--no-push`/`--no-tag`/`--skip-product-commit`；不绑定任何下游仓库） |

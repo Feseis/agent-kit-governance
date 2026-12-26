@@ -93,11 +93,11 @@
     }
   },
   "stats": {
-    "total": 127,
-    "active": 125,
+    "total": 128,
+    "active": 126,
     "effective": 67,
-    "pending": 25,
-    "todos": 25,
+    "pending": 26,
+    "todos": 26,
     "completed": 24,
     "held": 9,
     "held_all": 9,
@@ -107,11 +107,11 @@
       "decision": 65,
       "manual": 2,
       "spec": 1,
-      "todo": 59
+      "todo": 60
     },
     "by_status": {
       "生效": 67,
-      "待办": 25,
+      "待办": 26,
       "已完成": 24,
       "搁置": 9,
       "已废弃": 2
@@ -130,7 +130,7 @@
       "todo": {
         "已完成": 24,
         "已废弃": 1,
-        "待办": 25,
+        "待办": 26,
         "搁置": 9
       }
     }
@@ -6269,7 +6269,7 @@
       "updated": "2026-12-26",
       "supersedes": null,
       "deleted_at": null,
-      "anchor": "tools/limits.patch;tools/restate-scope.patch;AGENTS.md",
+      "anchor": "AGENTS.md",
       "verify": "",
       "sections": [
         {
@@ -6545,6 +6545,11 @@
           "rev": 1,
           "ts": "2026-12-26T22:30:53",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-26T22:45:41",
+          "op": "status"
         }
       ]
     },
@@ -11955,6 +11960,52 @@
         {
           "rev": 2,
           "ts": "2026-12-26T22:38:03",
+          "op": "update"
+        }
+      ]
+    },
+    {
+      "id": "T-060",
+      "kind": "todo",
+      "title": "release.py 在 run_checks 前重建 whatis 标识页（当前缺该步，规则层补丁改动 mode.py 文案后在 ci「标识页与规则同源」必失败）",
+      "status": "待办",
+      "seq": 60,
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "supersedes": null,
+      "deleted_at": null,
+      "anchor": "tools/release.py",
+      "verify": "",
+      "sections": [
+        {
+          "seq": 1,
+          "kind": "目标",
+          "heading": "目标",
+          "body": "release.py 在 run_checks 前重建 whatis 标识页（当前缺该步，规则层补丁改动 mode.py 文案后在 ci「标识页与规则同源」必失败）\n\n目标路径：tools/release.py\n\n来源：挂起项 P-023（proposed 转正）"
+        },
+        {
+          "seq": 2,
+          "kind": "验收",
+          "heading": "验收",
+          "body": "release.py 在 run_checks() 前调用 tools/build_whatis.py 重建 docs/what-is-agent-governance.html；规则层补丁改动 mode.py/gate.py 文案或正则后直接跑 release.py 不再在 ci「标识页与规则同源」失败；发布成功（或 mock 验证）后 ci.py 全过；CHANGELOG/references 同步一行。"
+        }
+      ],
+      "outgoing": [],
+      "incoming": [],
+      "mentions": [],
+      "mentioned_by": [],
+      "superseded_by": [],
+      "replacement_heads": [],
+      "supersedes_chain": [],
+      "revs": [
+        {
+          "rev": 1,
+          "ts": "2026-12-26T22:43:42",
+          "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-26T22:47:45",
           "op": "update"
         }
       ]

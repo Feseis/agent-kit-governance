@@ -160,7 +160,8 @@ def main() -> int:
 
     verify = HERE / "verify.py"
     if verify.is_file():
-        checks.append(("verify.py（安装/形态）", [verify, "--target", target]))
+        # check_all 已显式跑过两套自检，verify 不再重复执行同一套自检子进程。
+        checks.append(("verify.py（安装/形态）", [verify, "--target", target, "--skip-selftest"]))
     else:
         checks.append(("verify.py（安装/形态）", None, "未找到 scripts/verify.py"))
 
