@@ -93,12 +93,12 @@
     }
   },
   "stats": {
-    "total": 128,
-    "active": 126,
+    "total": 129,
+    "active": 127,
     "effective": 67,
-    "pending": 25,
-    "todos": 25,
-    "completed": 25,
+    "pending": 23,
+    "todos": 23,
+    "completed": 28,
     "held": 9,
     "held_all": 9,
     "historical": 2,
@@ -107,12 +107,12 @@
       "decision": 65,
       "manual": 2,
       "spec": 1,
-      "todo": 60
+      "todo": 61
     },
     "by_status": {
       "生效": 67,
-      "待办": 25,
-      "已完成": 25,
+      "待办": 23,
+      "已完成": 28,
       "搁置": 9,
       "已废弃": 2
     },
@@ -128,9 +128,9 @@
         "生效": 1
       },
       "todo": {
-        "已完成": 25,
+        "已完成": 28,
         "已废弃": 1,
-        "待办": 25,
+        "待办": 23,
         "搁置": 9
       }
     }
@@ -11852,7 +11852,7 @@
       "id": "T-058",
       "kind": "todo",
       "title": "复述去重未完成（上一轮只改判定头）：mode.py PLAN_MINIMAL 的「方案未确认先复述」每步注入；AGENTS.md:106 与模板/example/docs/使用说明书/references/SKILL 的「先复述理解与边界，确认后再动手」常驻上下文；verify.py:424 以「复述+确认」为建议项。修法：全部加「仅新需求首步复述一次（同轮不重复）」范围限定并保留复述/确认关键词；selftest 断言新会话验证。",
-      "status": "待办",
+      "status": "已完成",
       "seq": 58,
       "created": "2026-12-26",
       "updated": "2026-12-26",
@@ -11909,6 +11909,11 @@
           "rev": 1,
           "ts": "2026-12-26T22:30:46",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-26T23:06:33",
+          "op": "status"
         }
       ]
     },
@@ -11916,7 +11921,7 @@
       "id": "T-059",
       "kind": "todo",
       "title": "人工终端应用 workbuddy-lineage 补丁并重建产物",
-      "status": "待办",
+      "status": "已完成",
       "seq": 59,
       "created": "2026-12-26",
       "updated": "2026-12-26",
@@ -11965,6 +11970,11 @@
         {
           "rev": 3,
           "ts": "2026-12-26T22:56:01",
+          "op": "status"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-26T23:06:33",
           "op": "status"
         }
       ]
@@ -12016,6 +12026,57 @@
         {
           "rev": 3,
           "ts": "2026-12-26T22:56:59",
+          "op": "status"
+        }
+      ]
+    },
+    {
+      "id": "T-061",
+      "kind": "todo",
+      "title": "规则层验证副本应建在系统临时目录且用完删除：当前上级目录遗留 12 个 agov-* 克隆（约 350MB，含 .git、未提交补丁验证改动与临时脚本，如 agov-r1/r2 的 limits/restate 补丁、agov-b4 的 t055 补丁、agov-w1b 的 subagent-limits 补丁）；补丁均已合入源仓库，可清理",
+      "status": "已完成",
+      "seq": 61,
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "supersedes": null,
+      "deleted_at": null,
+      "anchor": "AGENTS.md",
+      "verify": "",
+      "sections": [
+        {
+          "seq": 1,
+          "kind": "目标",
+          "heading": "目标",
+          "body": "规则层验证副本应建在系统临时目录且用完删除：当前上级目录遗留 12 个 agov-* 克隆（约 350MB，含 .git、未提交补丁验证改动与临时脚本，如 agov-r1/r2 的 limits/restate 补丁、agov-b4 的 t055 补丁、agov-w1b 的 subagent-limits 补丁）；补丁均已合入源仓库，可清理\n\n目标路径：AGENTS.md\n\n来源：挂起项 P-025（proposed 转正）"
+        },
+        {
+          "seq": 2,
+          "kind": "验收",
+          "heading": "验收",
+          "body": "规则层验证副本建在系统临时目录（%TEMP%）并即用即删，不落在仓库上级目录；约定写入 AGENTS.md 与 skill/references/01-模型与边界.md；上级目录 12 个 agov-* 目录由用户在人工终端按点名命令清理（hook 不对 agent 放行目录删除）"
+        }
+      ],
+      "outgoing": [],
+      "incoming": [],
+      "mentions": [],
+      "mentioned_by": [],
+      "superseded_by": [],
+      "replacement_heads": [],
+      "supersedes_chain": [],
+      "revs": [
+        {
+          "rev": 1,
+          "ts": "2026-12-26T23:06:44",
+          "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-26T23:07:44",
+          "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-26T23:07:52",
           "op": "status"
         }
       ]

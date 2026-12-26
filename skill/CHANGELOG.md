@@ -15,6 +15,12 @@
 
 ---
 
+## 2026-12-26（收尾：T-058/T-059/T-061 置已完成；验证副本约定）
+
+- 改动：① release `e992381` 成功后按 M-002 步骤 3 复核：`selftest` 107/107、`selftest_docs` 46/46、`ci.py` 全过，`T-058`（复述去重）与 `T-059`（workbuddy-lineage 补丁已应用并发布）置已完成；doctor 多代理矩阵 workbuddy=已实测。② 挂起项 P-025 转正为 T-061 并关闭：规则层验证副本建在系统临时目录（`%TEMP%`）并即用即删，不落在仓库上级目录；约定写入 `AGENTS.md` 与 `skill/references/01-模型与边界.md`。
+- 升级：仅文档口径，无安装动作；上级目录遗留的 12 个 `agov-*` 验证克隆由用户人工终端按点名命令清理（`.agov/hook/fs_guard.py` 不对 agent 放行目录/递归删除）。
+- 验证：`py -3 tools/check_consistency.py` PASS、`ai_doc.py check --verify` 0 项不通过、`selftest 107/107`、`selftest_docs 46/46`、`tools/ci.py` 全过；AGENTS.md 字符预算 7485 < 8000。
+
 ## 2026-12-26（release 收尾自愈：补丁锚点自动迁移 + 校验前重建标识页）
 
 - 改动：① `tools/release.py` `apply_patches()` 在清理 `tools/*.patch` 前用 `patch_targets()` 读 `+++ b/` 目标文件，清理后 `remap_patch_anchors()` 调 `ai_doc.py remap-anchor --map <补丁>=<首个存在目标>` 自动迁移指向补丁的文档锚点（否则 R11 锚点不存在必失败，已两次：M-002/T-059）；dry-run 打印「将迁移指向该补丁的文档锚点 →」。② `run_checks()` 前新增 `rebuild_whatis()`：调用 `tools/build_whatis.py` 重建 `docs/what-is-agent-governance.html`（规则层补丁改 mode.py/gate.py 文案或正则后，ci「标识页与规则同源」不再必失败）；dry-run 打印将重建标识页。③ T-059 锚点由 `tools/workbuddy-lineage.patch` 改为 `.agov/hook/doctor.py;.agov/hook/selftest.py`；挂起项 P-024 转正实现、T-060（anchor 迁移与 whatis 重建两步）关闭。
