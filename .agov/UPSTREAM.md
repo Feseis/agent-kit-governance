@@ -12,9 +12,9 @@
 
 - 来源包：`../agent-governance-installer`（打包产物，安装时按目标仓库自动回填相对路径；移动安装包后重装刷新或手工替换）
 - 来源版本（产物 CHANGELOG 顶部日期）：2026-12-27
-- 本次更新：2026-12-26 → 2026-12-27（读 `.agov/CHANGELOG.md` 顶部条目完成对齐）
+- 本次更新：2026-12-27 同版本重装（读 `.agov/CHANGELOG.md` 顶部条目确认是否有需对齐项）
 - 规则自检基线：107/107
-- 产物指纹：assets/SNAPSHOT.txt sha256=52730dcb00cf
+- 产物指纹：assets/SNAPSHOT.txt sha256=15866dc088f4
 - 说明：本页记录最近使用的来源包。组件来源、实际摘要与结果见 `.agov/INSTALLATION.json`，可用目标仓库 `.agov/scripts/verify.py --target . --inventory`（安装包目录缺失时也可运行）复核。宿主接线定义变更后由人工重新核对信任。
 
 ## 给下游 AI：AGENTS.md 工作流对齐

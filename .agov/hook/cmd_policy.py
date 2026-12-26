@@ -1221,11 +1221,6 @@ def control_flow_all_read(segments: list) -> bool:
     return all(_segment_residual_readonly(s) for s in segs)
 
 
-def _build_root_abs() -> str:
-    root = str(C.repo_root())
-    return os.path.normcase(os.path.normpath(os.path.join(root, "build")))
-
-
 def build_target_allowed(target: str, base: str = None, guards: list = None) -> bool:
     """build 模式白名单目标：必须在仓库 build/ 子树内（不含 build 本身）且不命中受保护路径。"""
     text = str(target or "").strip().strip('"').strip("'")

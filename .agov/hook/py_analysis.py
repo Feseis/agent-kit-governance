@@ -84,9 +84,6 @@ RO_BUILTINS = {
     "repr", "format", "open", "reversed", "slice", "iter", "next",
 }
 RO_READ_OPEN_MODES = {"", "r", "rb", "rt", "rU", "U", "ru"}
-RO_STMT_NODES = (ast.Expr, ast.Assign, ast.AugAssign, ast.For, ast.While,
-                 ast.If, ast.With, ast.Import, ast.ImportFrom, ast.Pass,
-                 ast.Break, ast.Continue, ast.Assert)
 
 SQL_MAX = C.limit("sql_max")
 SQL_START_RE = re.compile(r"^\s*(select|with|values)\b", re.IGNORECASE)
@@ -719,11 +716,6 @@ class _Analyzer:
             self.env[name] = set()
             return
         self.env.setdefault(name, set()).add(val)
-
-    def _resolve_name(self, node):
-        if isinstance(node, ast.Name):
-            return self._env_get(node.id)
-        return ("unknown",)
 
     def _resolve_expr(self, node):
         if isinstance(node, ast.Constant) and isinstance(node.value, str):

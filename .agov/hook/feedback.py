@@ -301,6 +301,69 @@ def _since_arg(text: str):
     return None
 
 
+def _summary_items(info: dict) -> list:
+    """summary/report 共用聚合项：[(label, value, raw), ...]；raw 表示原样输出、不加反引号。"""
+    items = [("按类型", json.dumps(info["by_kind"], ensure_ascii=False) if info["by_kind"] else "无", False)]
+    if info.get("hosts"):
+        items.append(("宿主", json.dumps(info["hosts"], ensure_ascii=False), False))
+    for key, label in (("prompts_by_mode", "消息判定"), ("prompts_by_rule", "判定原因"),
+                       ("policy_by_decision", "工具判定"), ("denies_by_rule", "拒绝规则"),
+                       ("tools", "工具调用")):
+        if info[key]:
+            items.append((label, json.dumps(info[key], ensure_ascii=False), False))
+    cc = info.get("call_counts") or {}
+    if cc.get("sessions"):
+        items.append(("会话调用", "%d 个会话 / %d 次调用，均值 %.1f，最大 %d；分布 %s" % (
+            cc["sessions"], cc["calls"], cc["avg"], cc["max"],
+            json.dumps(cc["distribution"], ensure_ascii=False)), True))
+    pt = info.get("prompt_triggers") or {}
+    if pt.get("total"):
+        items.append(("触发摘要注入", "注入=%d 未注入=%d 未知=%d，长度合计=%d 最大=%d" % (
+            pt.get("injected", 0), pt.get("not_injected", 0), pt.get("unknown", 0),
+            pt.get("len_total", 0), pt.get("len_max", 0)), True))
+    ht = info.get("hook_timing") or {}
+    if ht.get("starts") or ht.get("finishes"):
+        items.append(("hook 耗时", "开始=%d 完成=%d 未完成=%d 最大=%dms 超时(%dms)=%d" % (
+            ht.get("starts", 0), ht.get("finishes", 0), ht.get("unfinished", 0),
+            ht.get("max_ms", 0), ht.get("timeout_ms", 30000), ht.get("over_timeout", 0)), True))
+    return items
+
+
+def _diagnostic_items(info: dict) -> list:
+    """诊断摘要：一行五类计数 + 仅非零类别的紧凑明细；完整结构化诊断保留在 --json。"""
+    diag = info["diagnosis"]
+    expired = diag.get("expired", 0)
+    items = [("诊断", "未触发=%d 工具未覆盖=%d 记录丢失=%d 过期未核对=%d 宿主异常=%d" % (
+        diag["untriggered"], len(diag["uncovered"]), diag["lost"],
+        expired, len(diag["host_errors"])), True)]
+    if diag["uncovered"]:
+        items.append(("未覆盖", json.dumps(diag["uncovered"][-5:], ensure_ascii=False), False))
+    if diag["host_errors"]:
+        items.append(("宿主异常", json.dumps(diag["host_errors"][-3:], ensure_ascii=False), False))
+    if expired:
+        parts = ["%d 条早于 audit 保留窗口或无法核对（不计丢失）" % expired]
+        if diag.get("expired_reasons"):
+            parts.append("原因 %s" % json.dumps(diag["expired_reasons"], ensure_ascii=False))
+        if diag.get("expired_by_day"):
+            parts.append("按天 %s" % json.dumps(diag["expired_by_day"], ensure_ascii=False))
+        if diag.get("expired_by_rules"):
+            parts.append("按规则指纹 %s" % json.dumps(diag["expired_by_rules"], ensure_ascii=False))
+        items.append(("过期未核对", "；".join(parts), True))
+    if diag.get("policy_missing_call"):
+        items.append(("字段缺口", "%d 条 policy 无 call（宿主未提供 session_id/tool_use_id 等；不计丢失）"
+                      % diag["policy_missing_call"], True))
+    hints = []
+    if diag.get("untriggered"):
+        hints.append("有消息判定与宿主审计但无工具判定，检查 feedback 写入/版本")
+    elif info["by_kind"].get("prompt") and not info["by_kind"].get("policy"):
+        hints.append("未观测到工具判定（若本轮未调用工具属正常；若确实调用了工具，再检查 /hooks 信任、hook 命令与脚本路径）")
+    if diag.get("lost"):
+        hints.append("有工具判定但 audit 无对应调用，检查审计轮转/写入失败")
+    if hints:
+        items.append(("提示", "；".join(hints), True))
+    return items
+
+
 def cmd_summary(args) -> int:
     since = ""
     if args.since:
@@ -315,60 +378,10 @@ def cmd_summary(args) -> int:
         return 0
     print("自反馈摘要：%d 条事件%s" % (
         info["events"], ("（自 %s）" % since) if since else ""))
-    print("  按类型：%s" % (json.dumps(info["by_kind"], ensure_ascii=False) if info["by_kind"] else "无"))
-    if info.get("hosts"):
-        print("  宿主：%s" % json.dumps(info["hosts"], ensure_ascii=False))
-    if info["prompts_by_mode"]:
-        print("  消息判定：%s" % json.dumps(info["prompts_by_mode"], ensure_ascii=False))
-    if info["prompts_by_rule"]:
-        print("  判定原因：%s" % json.dumps(info["prompts_by_rule"], ensure_ascii=False))
-    if info["policy_by_decision"]:
-        print("  工具判定：%s" % json.dumps(info["policy_by_decision"], ensure_ascii=False))
-    if info["denies_by_rule"]:
-        print("  拒绝规则：%s" % json.dumps(info["denies_by_rule"], ensure_ascii=False))
-    if info["tools"]:
-        print("  工具调用：%s" % json.dumps(info["tools"], ensure_ascii=False))
-    cc = info.get("call_counts") or {}
-    if cc.get("sessions"):
-        print("  会话调用：%d 个会话 / %d 次调用，均值 %.1f，最大 %d；分布 %s" % (
-            cc["sessions"], cc["calls"], cc["avg"], cc["max"],
-            json.dumps(cc["distribution"], ensure_ascii=False)))
-    diag = info["diagnosis"]
-    print("  诊断：未触发=%d 工具未覆盖=%d 记录丢失=%d 过期未核对=%d 宿主异常=%d" % (
-        diag["untriggered"], len(diag["uncovered"]), diag["lost"],
-        diag.get("expired", 0), len(diag["host_errors"])))
-    pt = info.get("prompt_triggers") or {}
-    if pt.get("total"):
-        print("  触发摘要注入：注入=%d 未注入=%d 未知=%d，长度合计=%d 最大=%d" % (
-            pt.get("injected", 0), pt.get("not_injected", 0),
-            pt.get("unknown", 0), pt.get("len_total", 0), pt.get("len_max", 0)))
-    ht = info.get("hook_timing") or {}
-    if ht.get("starts") or ht.get("finishes"):
-        print("  hook 耗时：开始=%d 完成=%d 未完成=%d 最大=%dms 超时(%dms)=%d" % (
-            ht.get("starts", 0), ht.get("finishes", 0), ht.get("unfinished", 0),
-            ht.get("max_ms", 0), ht.get("timeout_ms", 30000), ht.get("over_timeout", 0)))
-    if diag["uncovered"]:
-        print("    未覆盖：%s" % json.dumps(diag["uncovered"][-5:], ensure_ascii=False))
-    if diag["host_errors"]:
-        print("    宿主异常：%s" % json.dumps(diag["host_errors"][-3:], ensure_ascii=False))
-    if diag.get("expired_by_day"):
-        print("    过期未核对按天：%s" % json.dumps(diag["expired_by_day"], ensure_ascii=False))
-    if diag.get("expired_by_rules"):
-        print("    过期未核对按规则指纹：%s" % json.dumps(
-            diag["expired_by_rules"], ensure_ascii=False))
-    if diag.get("expired_reasons"):
-        print("    过期原因：%s" % json.dumps(diag["expired_reasons"], ensure_ascii=False))
-    if diag.get("policy_missing_call"):
-        print("    字段缺口：%d 条 policy 无 call（宿主未提供 session_id/tool_use_id 等；不计丢失）"
-              % diag["policy_missing_call"])
-    if diag["untriggered"]:
-        print("    提示：有消息判定与宿主审计但无工具判定，检查 feedback 写入/版本")
-    elif info["by_kind"].get("prompt") and not info["by_kind"].get("policy"):
-        print("    提示：未观测到工具判定（若本轮未调用工具属正常；若确实调用了工具，再检查 /hooks 信任、hook 命令与脚本路径）")
-    if diag["lost"]:
-        print("    提示：有工具判定但 audit 无对应调用，检查审计轮转/写入失败")
-    if diag.get("expired"):
-        print("    提示：%d 条早于 audit 保留窗口或无法核对，已记过期未核对（不计丢失）" % diag["expired"])
+    for label, value, _raw in _summary_items(info):
+        print("  %s：%s" % (label, value))
+    for idx, (label, value, _raw) in enumerate(_diagnostic_items(info)):
+        print(("  %s：%s" if idx == 0 else "    %s：%s") % (label, value))
     return 0
 
 
@@ -463,44 +476,15 @@ def cmd_report(args) -> int:
         len(feedback_files), len(audit["files"]),
         "、".join(missing) if missing else "无"))
     print("- 事件数：%d" % info["events"])
-    print("- 按类型：`%s`" % json.dumps(info["by_kind"], ensure_ascii=False))
-    if info.get("hosts"):
-        print("- 宿主：`%s`" % json.dumps(info["hosts"], ensure_ascii=False))
-    if info["prompts_by_mode"]:
-        print("- 消息判定：`%s`" % json.dumps(info["prompts_by_mode"], ensure_ascii=False))
-    if info["prompts_by_rule"]:
-        print("- 判定原因：`%s`" % json.dumps(info["prompts_by_rule"], ensure_ascii=False))
-    if info["policy_by_decision"]:
-        print("- 工具判定：`%s`" % json.dumps(info["policy_by_decision"], ensure_ascii=False))
-    if info["denies_by_rule"]:
-        print("- 拒绝规则：`%s`" % json.dumps(info["denies_by_rule"], ensure_ascii=False))
-    if info["tools"]:
-        print("- 工具调用：`%s`" % json.dumps(info["tools"], ensure_ascii=False))
-    cc = info.get("call_counts") or {}
-    if cc.get("sessions"):
-        print("- 会话调用：%d 个会话 / %d 次调用，均值 %.1f，最大 %d；分布 `%s`" % (
-            cc["sessions"], cc["calls"], cc["avg"], cc["max"],
-            json.dumps(cc["distribution"], ensure_ascii=False)))
-    pt = info.get("prompt_triggers") or {}
-    if pt.get("total"):
-        print("- 触发摘要注入：注入 %d / 未注入 %d / 未知 %d，长度合计 %d 最大 %d" % (
-            pt.get("injected", 0), pt.get("not_injected", 0), pt.get("unknown", 0),
-            pt.get("len_total", 0), pt.get("len_max", 0)))
-    ht = info.get("hook_timing") or {}
-    if ht.get("starts") or ht.get("finishes"):
-        print("- hook 耗时：开始 %d / 完成 %d / 未完成 %d，最大 %dms，超时 %d" % (
-            ht.get("starts", 0), ht.get("finishes", 0), ht.get("unfinished", 0),
-            ht.get("max_ms", 0), ht.get("over_timeout", 0)))
-    diag = info["diagnosis"]
-    print("- 诊断：未触发=%d 工具未覆盖=%d 记录丢失=%d 过期未核对=%d 宿主异常=%d" % (
-        diag["untriggered"], len(diag["uncovered"]), diag["lost"],
-        diag.get("expired", 0), len(diag["host_errors"])))
-    if diag.get("expired_by_day"):
-        print("- 过期未核对按天：`%s`" % json.dumps(
-            diag["expired_by_day"], ensure_ascii=False))
-    if diag.get("expired_by_rules"):
-        print("- 过期未核对按规则指纹：`%s`" % json.dumps(
-            diag["expired_by_rules"], ensure_ascii=False))
+    for label, value, raw in _summary_items(info):
+        print(("- %s：%s" if raw else "- %s：`%s`") % (label, value))
+    for idx, (label, value, raw) in enumerate(_diagnostic_items(info)):
+        if idx == 0:
+            print("- %s：%s" % (label, value))
+        elif raw:
+            print("  - %s：%s" % (label, value))
+        else:
+            print("  - %s：`%s`" % (label, value))
     print("- 滚动摘要（按天/规则指纹；反馈）：`%s`" % json.dumps(
         info.get("by_day_rules") or {}, ensure_ascii=False))
     print("")

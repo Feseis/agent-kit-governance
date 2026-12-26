@@ -21,7 +21,6 @@ from pathlib import Path
 
 import _common as C
 
-DEFAULT_LIMIT = C.limit("sql_default_limit")
 MAX_LIMIT = C.limit("sql_limit_max")
 MAX_SQL = C.limit("sql_max")
 DENY_FUNCS = {"load_extension", "writefile", "readfile", "edit", "fts3_tokenizer"}

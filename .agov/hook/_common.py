@@ -733,19 +733,6 @@ def matches_any(cmd: str, patterns) -> bool:
 
 # ---------------------------------------------------------------- 受保护路径
 
-def _abs_cmp(path: str) -> str:
-    """比较用绝对路径：realpath 解析符号链接/junction 与 8.3 短名，再按平台归一大小写。"""
-    s = str(path or "").replace("\\", "/").strip()
-    if not s:
-        return ""
-    try:
-        ap = os.path.abspath(s)
-        rp = os.path.realpath(ap)
-    except Exception:
-        return ""
-    return os.path.normcase(os.path.normpath(rp))
-
-
 def protected_guards(config: dict = None) -> list:
     """配置项 + 实际状态目录（绝对与相对仓库根两种写法）。"""
     config = config or load_config()
@@ -867,7 +854,6 @@ _REDACT_RULES = [
 
 CMD_AUDIT_MAX = limit("cmd_audit_max")
 REASON_AUDIT_MAX = limit("reason_audit_max")
-REASON_HINT_MAX = limit("reason_hint_max")
 FEEDBACK_CMD_MAX = limit("feedback_cmd_max")
 _RULES_REV = None
 
@@ -1046,11 +1032,6 @@ def audit(record: dict) -> str:
 
 FEEDBACK_DIR = "feedback"
 FEEDBACK_HEALTH_NAME = ".health.json"
-
-
-def feedback_dir():
-    """反馈事件目录（只读定位，不创建）。"""
-    return state_dir(create=False) / FEEDBACK_DIR
 
 
 def _feedback_health_update(base: Path, **fields) -> None:

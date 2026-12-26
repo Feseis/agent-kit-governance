@@ -73,6 +73,10 @@ CANONICAL = {
     ".agov/hook/selftest.py": "_plain_read",
     ".agov/docs/ai_doc.py": "_ai_doc_spec",
     ".agov/docs/selftest_docs.py": "_plain_read",
+    # 随安装复制到目标仓库的校验脚本（T-037/T-062）：仓库内规范路径，与安装包 scripts/ 同口径
+    ".agov/scripts/verify.py": "_plain_read",
+    ".agov/scripts/check_knowledge.py": "_plain_read",
+    ".agov/scripts/check_all.py": "_check_all_spec",
     "tools/check_consistency.py": "_plain_read",
     "scripts/verify.py": "_plain_read",
     "scripts/check_knowledge.py": "_plain_read",
@@ -480,7 +484,8 @@ def _install_spec(args: list, env: dict) -> dict:
         only = comps or None               # 空串/纯逗号：install.py 视为全量
     base = str(tval).rstrip("/\\")
     targets = [tval, *(base + "/.agov/" + name for name in (
-        "UPSTREAM.md", "CHANGELOG.md", "INSTALLATION.json", ".install-journal.json", ".install-lock.db"))]
+        "UPSTREAM.md", "CHANGELOG.md", "INSTALLATION.json", ".install-journal.json",
+        ".install-lock.db", "scripts"))]
     if only is None:
         targets += [base + "/.agov/hook", base + "/.agov/docs", base + "/.agov/knowledge",
                     base + "/.gitignore", base + "/AGENTS.md"]

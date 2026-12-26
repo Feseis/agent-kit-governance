@@ -34,7 +34,6 @@ PENDING_NAME = "pending.jsonl"
 KINDS = ("proposed", "deferred", "placeholder", "limit", "defect", "blocked-check")
 KIND_ALIASES = {"todo": "proposed"}      # 旧调用兼容：todo 统一归为 plan 暂存 proposed
 PENDING_LOCK_TIMEOUT = 5.0
-MAX_OPEN = C.limit("pending_max_open")
 MAX_TEXT = C.limit("pending_max_text")
 MAX_TARGET = C.limit("pending_max_target")
 SESSION_ENV = "AGENT_GOVERNANCE_SESSION_ID"

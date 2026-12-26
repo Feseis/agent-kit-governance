@@ -1470,6 +1470,11 @@ def _():
         "py -3 .agov/docs/ai_doc.py --help",
         "py -3 .agov/docs/ai_doc.py edit --help",
         "py -3 scripts/check_knowledge.py --help",
+        "py -3 .agov/scripts/verify.py --target .",
+        "py -3 .agov/scripts/verify.py --help",
+        "py -3 .agov/scripts/check_knowledge.py --target . --strict",
+        "py -3 .agov/scripts/check_knowledge.py --help",
+        "py -3 .agov/scripts/check_all.py --help",
     )
     for cmd in allow:
         for m in ("plan", "build"):
@@ -1507,6 +1512,23 @@ def _():
     eq(code, C.ALLOW, "check_all build 放行: %s" % rule)
     for cmd in ("py -3 scripts/check_all.py --target . --verify",
                 "py -3 skill/scripts/check_all.py --verify --target ."):
+        for m in ("plan", "build"):
+            code, rule, _, _ = gate.decide(
+                {"tool": "RunCommand", "tool_input": {"command": cmd}}, mode=m)
+            eq(code, C.DENY, "%s (%s)" % (cmd, m))
+            eq(rule, "R-STATE-WRITE", "%s (%s)" % (cmd, m))
+    # 随安装入库的 .agov/scripts：verify/check_knowledge 只读放行；check_all 非 --verify 为 exec
+    acmd = "py -3 .agov/scripts/check_all.py --target ."
+    code, rule, _, hint = gate.decide(
+        {"tool": "RunCommand", "tool_input": {"command": acmd}}, mode="plan")
+    eq(code, C.DENY, ".agov/scripts/check_all.py 普通执行 plan 拒")
+    if "check_all" not in hint:
+        raise AssertionError(".agov/scripts/check_all.py plan 拒绝提示缺少 check_all：%s" % hint)
+    code, rule, _, _ = gate.decide(
+        {"tool": "RunCommand", "tool_input": {"command": acmd}}, mode="build")
+    eq(code, C.ALLOW, ".agov/scripts/check_all.py build 放行: %s" % rule)
+    for cmd in ("py -3 .agov/scripts/check_all.py --target . --verify",
+                "py -3 .agov/scripts/check_all.py --verify"):
         for m in ("plan", "build"):
             code, rule, _, _ = gate.decide(
                 {"tool": "RunCommand", "tool_input": {"command": cmd}}, mode=m)
@@ -1924,6 +1946,13 @@ def _():
             {"tool": "RunCommand", "tool_input": {"command": cmd}}, mode="build")
         eq(code, C.DENY, "%s -> %s" % (cmd, rule))
         eq(rule, "R-UNRESOLVED-TARGET", cmd)
+    # install 写面包含 .agov/scripts（所有 --only/全量分支都会同步校验脚本）
+    for args_list in (["--target", "."], ["--target", ".", "--only", "docs"],
+                      ["--target", ".", "--only", "knowledge"],
+                      ["--target", ".", "--only", "hook"]):
+        spec = E.dispatch("scripts/install.py", args_list, {}) or {}
+        if not any(str(t).endswith("/.agov/scripts") for t in spec.get("targets", [])):
+            raise AssertionError("install 写面应含 .agov/scripts（%r）：%r" % (args_list, spec))
 
     inst = C.repo_root() / "skill" / "scripts" / "install.py"
     if inst.is_file():

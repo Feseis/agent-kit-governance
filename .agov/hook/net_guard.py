@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import re
-from urllib.parse import urlsplit
 
 import _common as C
 
@@ -28,26 +27,6 @@ INSTALL_PATTERNS = [
 ]
 
 NET_PATTERNS = HTTP_PATTERNS + INSTALL_PATTERNS
-
-LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
-URL_RE = re.compile(r"\bhttps?://[^\s'\"<>|]+", re.I)
-
-
-def loopback_target(cmd: str) -> bool:
-    """命令里的 http(s) 目标全部指向本机回环，且不含 userinfo 伪装。"""
-    urls = URL_RE.findall(cmd or "")
-    if not urls:
-        return False
-    for url in urls:
-        try:
-            parts = urlsplit(url)
-        except Exception:
-            return False
-        if "@" in parts.netloc:
-            return False
-        if (parts.hostname or "").lower() not in LOOPBACK_HOSTS:
-            return False
-    return True
 
 
 def authorized(event: dict = None) -> bool:
