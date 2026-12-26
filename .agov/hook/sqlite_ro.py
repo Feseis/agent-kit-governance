@@ -19,9 +19,11 @@ import sqlite3
 import sys
 from pathlib import Path
 
-DEFAULT_LIMIT = 100
-MAX_LIMIT = 1000
-MAX_SQL = 4000
+import _common as C
+
+DEFAULT_LIMIT = C.limit("sql_default_limit")
+MAX_LIMIT = C.limit("sql_limit_max")
+MAX_SQL = C.limit("sql_max")
 DENY_FUNCS = {"load_extension", "writefile", "readfile", "edit", "fts3_tokenizer"}
 ALLOW_ACTIONS = {
     sqlite3.SQLITE_SELECT,
@@ -51,15 +53,20 @@ def _cell(value):
     return str(value)
 
 
-def run_query(db_path, sql: str, limit: int = DEFAULT_LIMIT) -> dict:
+def run_query(db_path, sql: str, limit: int = None) -> dict:
     """执行只读查询并返回 {columns, rows, row_count, truncated, limit}；拒绝时抛 ReadOnlyError。"""
-    if not isinstance(limit, int) or limit < 1 or limit > MAX_LIMIT:
-        raise ReadOnlyError("--limit 必须在 1..%d 之间" % MAX_LIMIT)
+    default_limit = C.limit("sql_default_limit")
+    max_limit = C.limit("sql_limit_max")
+    max_sql = C.limit("sql_max")
+    if limit is None:
+        limit = default_limit
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1 or limit > max_limit:
+        raise ReadOnlyError("--limit 必须在 1..%d 之间（实际 %s）" % (max_limit, limit))
     text = str(sql or "").strip()
     if not text:
         raise ReadOnlyError("SQL 不能为空")
-    if len(text) > MAX_SQL:
-        raise ReadOnlyError("SQL 过长（上限 %d 字符）" % MAX_SQL)
+    if len(text) > max_sql:
+        raise ReadOnlyError("SQL 过长（实际 %d 字符，上限 %d 字符）" % (len(text), max_sql))
     for line in text.splitlines():
         if line.strip().startswith("."):
             raise ReadOnlyError("不支持 sqlite 点命令（如 .shell/.output/.read）")
@@ -96,8 +103,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="read-only sqlite query", allow_abbrev=False)
     p.add_argument("--db", required=True, help="数据库文件路径")
     p.add_argument("--sql", required=True, help="单条只读 SQL（SELECT/WITH/VALUES 等）")
-    p.add_argument("--limit", type=int, default=DEFAULT_LIMIT,
-                   help="最多返回行数（默认 %d，上限 %d）" % (DEFAULT_LIMIT, MAX_LIMIT))
+    default_limit = C.limit("sql_default_limit")
+    max_limit = C.limit("sql_limit_max")
+    p.add_argument("--limit", type=int, default=default_limit,
+                   help="最多返回行数（默认 %d，上限 %d）" % (default_limit, max_limit))
     p.add_argument("--json", action="store_true", help="输出 JSON")
     return p
 

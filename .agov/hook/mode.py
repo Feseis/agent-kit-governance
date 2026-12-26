@@ -173,13 +173,13 @@ def _brief_summary(root=None) -> str:
         parts.append("生效决策 %d / 规范 %d" % (decisions, specs))
     if recent:
         parts.append("最近：" + "；".join(recent))
-    return ("新会话摘要（来自 export/00-索引.md）：" + " | ".join(parts))[:400]
+    return ("新会话摘要（来自 export/00-索引.md）：" + " | ".join(parts))[:C.limit("brief_max")]
 
 
 CONTRACT_PRINCIPLE = ("改动先写结构判定（根因/影响面/落点与不重构理由）；触发新增/改字段、档位/兜底、"
                       "误拒漏拒、跨文件协议时展开边界矩阵，整体重构覆盖可预见边界，勿逐条补救。")
 PLAN_MINIMAL = ("问答确认≠授权；方案写验证档 D/T0–T3，测试/构建/检查留授权轮；"
-                "遗留项用 %s；方案未确认先复述。" % E.plan_exception_brief())
+                "遗留项用 %s。" % E.plan_exception_brief())
 CONTRACT_PLAN = ("问答确认≠授权；测试/构建/检查留授权轮，被拒记 blocked-check；遗留项用 pending.py add --kind proposed，"
                  "build 首步 promote-pending 并 resolve --ref；方案写验证档 D/T0–T3 和停止条件。")
 CONTRACT_BUILD = ("先定验证档，通过即停；失败分产品缺陷/测试脚本/环境。遗留用 ai_doc.py new --kind todo "
@@ -406,7 +406,7 @@ def cmd_get(args) -> int:
     print(json.dumps({
         "manual": manual or None,
         "sessions": slots,
-        "slot_limit": C.MODE_MAX_SLOTS,
+        "slot_limit": C.limit("mode_max_slots"),
     }, ensure_ascii=False, indent=2))
     return C.ALLOW
 

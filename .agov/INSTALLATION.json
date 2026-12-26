@@ -2,40 +2,40 @@
   "components": {
     "docs": {
       "files": {
-        ".agov/docs/ai_doc.py": "6ccf6b7a14c479dbe9d3a4221a38f80862f4a8fdbdccd9989c396a89b04ac7be",
+        ".agov/docs/ai_doc.py": "4602e751619def8bc6c557ab93a7fb7bbb80f8b36d81a82f46a09e886d92cf00",
         ".agov/docs/preview_template.html": "6ac20460c0f552788200c115e83eb29dfb2f81a1abb4719ee2d284405fe96111",
-        ".agov/docs/retrieval.py": "dc9a9073b06c438ae86631e7ed1216ccb2a27b4502ed5c252cae267041d02039",
+        ".agov/docs/retrieval.py": "bf099906ba3003aeb211225db83bc315bd42386cf58bd90bce5978dac0f06803",
         ".agov/docs/schema.sql": "b2c98b21f52d5f1e71394c72963b77b9e234e08c0bdf2c99e6b21be3b622bdd5",
         ".agov/docs/selftest_docs.py": "537ec7511b3a653eeca2c6c13051d7ca63652c3f44f899baf2687452978eb7c4",
         ".agov/docs/status_model.py": "af7709aca2223c8eeee16e2189f9a6ac700770963b74c719677bcf1d9a227a52",
         ".agov/docs/view_template.html": "f8149dab95a6de43fdfc356bd84fd78b9d38ce06b10cc8b247f397eb702b54fa"
       },
       "result": "匹配来源包",
-      "source": "assets/SNAPSHOT.txt sha256=e64f8280bee9"
+      "source": "assets/SNAPSHOT.txt sha256=68a94b05d88b"
     },
     "hook": {
       "files": {
         ".agov/hook/README.md": "3f5408a55930a7ed11226747d682b76964d45be20d8b1a7964688828cc1cf245",
-        ".agov/hook/_common.py": "d0ab6981a5e9ec2fa55cd02c46aa9f4863dd45120a7b3af9f53f1fb69ce2e3d0",
+        ".agov/hook/_common.py": "f79a0cdfe867f52c432d7de5fa84afd741710556aa801c6b8bb8ff61ad70a55d",
         ".agov/hook/cmd_policy.py": "22fd42e1e3425516191c3a1664635c16ea55c4321decb6873bf5f25db5aafb57",
-        ".agov/hook/doctor.py": "a54f0dde89647ea87eec8f2b0eea7f016d3bc1dbd43e06b80114134b4487bd53",
+        ".agov/hook/doctor.py": "eb2c88a1b163dd7a4068f04f27fc377d6db446ee36a89a5133dcfcdfd660767a",
         ".agov/hook/feedback.py": "39bc1019616706438f0bd00073fd145853109e8a73e1c2a7394431e25df5d7af",
         ".agov/hook/fs_guard.py": "3c9d310916c88f2fe02bbd5c3cfcf55af2067c0ed17783b929aefcbe80195373",
         ".agov/hook/gate.py": "cf053c9f77d43e0eb99ecc21a71fd684a4b0358900b430e65696a0b929ebc060",
-        ".agov/hook/host_runtime.py": "c2d067eab04815820ee9aee7d7900faedd0d8ce07b18f01ed52ff0b2e7aba770",
-        ".agov/hook/mode.py": "ef02d44e5ed5be37c5139e9c77a81d0e1f4bb18b6e198d517e0ab329144278e4",
+        ".agov/hook/host_runtime.py": "f39d9e41f9adaa8dc3b652ccade69b1c6fd1701f2212c195c94ecf829f7b7206",
+        ".agov/hook/mode.py": "a05e96a5f3cd0459a2f860149fe98a4e6851bc17f3be53b11bedca8f73134a5d",
         ".agov/hook/net_guard.py": "d69a3959e63793527da4772450447c07d371e4666157329b73fd56b4431d79b9",
-        ".agov/hook/pending.py": "bc763c60d5ff2021e919122575c35aa3b56baff4f72b175069b8040e9c1627ad",
+        ".agov/hook/pending.py": "c208f81a39907e193b6ccdc6923d56c467353b276553f1145bc29e99e5735b36",
         ".agov/hook/proc_guard.py": "161c83db373b25f4fc040804256b4a6fab9d0b024314c990efaa808f86ac4e85",
-        ".agov/hook/py_analysis.py": "ec2809277124ddf545831e6253c2fe49aa40db583c82867208700ada5007fc93",
+        ".agov/hook/py_analysis.py": "530aed5b438ea7b03e9e6eaed7ada95f6dce3798eb2da958995e5916aa789f77",
         ".agov/hook/script_effects.py": "c0397776345b136ce1446aace6b33c53def70e0b5cab57fac7839921dde6e584",
-        ".agov/hook/selftest.py": "9c63ef9b392a2436a6c6251627e1db8841f87dec66572b3a12fc4a52adafc182",
+        ".agov/hook/selftest.py": "9e25bedeeb8ee5f1b73378e6b625ab1c123c91f734fa6245b371238cc3a2c17a",
         ".agov/hook/shell_lex.py": "06de216b0cece8b852ad37b9cc8ed4ce25acf92424613b490c5c1da38e400422",
-        ".agov/hook/sqlite_ro.py": "11cd97d7d201c78df501052c63186c116be158649a50a12c8e6a8dc16a71a0a8",
+        ".agov/hook/sqlite_ro.py": "e82e74a9e5ab5c942d9b15576de4de9680ceebfbe2d3e85c5b8cece5f28607cf",
         ".agov/hook/trigger_digest.py": "0b38c98559ecf6c30c2b8d4c05ebbf6e363bfed3ba44d148bda4f07a177469c0"
       },
       "result": "匹配来源包",
-      "source": "assets/SNAPSHOT.txt sha256=e64f8280bee9"
+      "source": "assets/SNAPSHOT.txt sha256=68a94b05d88b"
     },
     "knowledge": {
       "files": {

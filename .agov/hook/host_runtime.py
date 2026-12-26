@@ -22,7 +22,7 @@ def observation(event, phase):
         if isinstance(result, bool):
             metadata["approval_result"] = "approved" if result else "denied"
         elif isinstance(result, str) and result.strip():
-            metadata["approval_result"] = result.strip()[:40]
+            metadata["approval_result"] = result.strip()[:C.limit("approval_result_max")]
         else:
             metadata["approval_result"] = None
     if phase == "PostToolUse":

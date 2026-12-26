@@ -43,6 +43,25 @@ def _line(label: str, value: str) -> None:
     print("%-12s %s" % (label, value))
 
 
+def limits_view(cfg: dict = None) -> tuple:
+    """返回 (生效限制映射, 被 config limits 合法覆盖的键列表)。"""
+    cfg = cfg if isinstance(cfg, dict) else C.load_config()
+    effective, overridden = {}, []
+    for name, default in C.LIMITS.items():
+        value = C.limit(name, cfg)
+        effective[name] = value
+        if value != default:
+            overridden.append(name)
+    return effective, overridden
+
+
+def limits_line(cfg: dict = None) -> str:
+    effective, overridden = limits_view(cfg)
+    marked = set(overridden)
+    return "；".join("%s=%d%s" % (name, value, "（配置覆盖）" if name in marked else "")
+                    for name, value in effective.items())
+
+
 def _workbuddy_settings_paths() -> list:
     """WorkBuddy 用户级 settings.json 候选路径（与 install.py 同源）。"""
     configured = os.environ.get("WORKBUDDY_CONFIG_DIR", "").strip()
@@ -84,7 +103,7 @@ def host_coverage(root) -> list:
 MULTIAGENT_MATRIX = (
     ("pi", "已实测", "env AGENT_GOVERNANCE_SESSION_ID → parent_session_id → delegated 槽"),
     ("codex", "待探针", "存在 SubagentStart 事件；父会话/子代理标识字段未知"),
-    ("workbuddy", "待探针", "模板仅 UserPromptSubmit/PreToolUse；父子血缘字段未知"),
+    ("workbuddy", "已实测", "子代理工具调用触发 PreToolUse 并沿用父 session 槽（继承父模式，无独立子槽）；事件无 parent_session_id/agent_id 字段，模板未订阅 SubagentStart"),
     ("trae", "待探针", "模板缺 SubagentStart/PostToolUse；父子血缘字段未知"),
 )
 
@@ -455,12 +474,15 @@ def main() -> int:
         if limit > 0:
             evidence = {key: value[-limit:] for key, value in evidence.items()}
         import feedback as feedback_mod
+        cfg = C.load_config()
+        effective_limits, _overridden = limits_view(cfg)
         print(json.dumps({
             "version": 1, "doctor_python": sys.executable,
             "state": {"path": str(state), "source": origin, "audit": status, "writable": None},
-            "feedback": {"enabled": C.load_config().get("feedback_enabled") is not False,
+            "feedback": {"enabled": cfg.get("feedback_enabled") is not False,
                          "files": len(feedback_mod.event_files()),
                          "events": len(feedback_mod.load_events(since))},
+            "limits": effective_limits,
             "coverage_notes": host_coverage(C.repo_root()), "evidence": evidence,
             "multiagent": [{"host": h, "state": st, "detail": d}
                             for h, st, d in multiagent_matrix()],
@@ -532,6 +554,7 @@ def main() -> int:
                                 ("mode_ttl_min", "allow_network", "protected_paths",
                                  "proc_nopid_stale_hours", "proc_retention_days")},
                                ensure_ascii=False))
+    _line("限制", limits_line(cfg))
     coverage = host_coverage(root)
     if coverage:
         _line("宿主覆盖", coverage[0])
@@ -565,7 +588,7 @@ def main() -> int:
                 manual.get("mode"), age, state_txt))
         else:
             _line("mode", "会话槽 %d 个 / 上限 %d（manual 无）" % (
-                len(slots), C.MODE_MAX_SLOTS))
+                len(slots), C.limit("mode_max_slots")))
         for st in slots[:5]:
             age = int(time.time() - float(st.get("ts") or 0))
             _line("会话", "%s %s，%d 秒前" % (

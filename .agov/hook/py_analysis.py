@@ -14,7 +14,9 @@ import ast
 import os
 import re
 
-MAX_CODE = 12000
+import _common as C
+
+MAX_CODE = C.limit("max_code")
 
 # ---------------------------------------------------------------- 只读表达式白名单
 
@@ -605,7 +607,7 @@ class _ReadOnlyVisitor(ast.NodeVisitor):
 def readonly_expr(code: str) -> bool:
     """`python -c` 只读表达式白名单：严格 AST 判定，异常/超长/未知节点一律 False。"""
     text = str(code or "")
-    if not text.strip() or len(text) > MAX_CODE:
+    if not text.strip() or len(text) > C.limit("max_code"):
         return False
     try:
         tree = ast.parse(text, mode="exec")
@@ -1102,9 +1104,14 @@ def analyze_script(code: str, cwd: str = None) -> dict:
     调用方据此按实际写目标判定，不再扫描无关注释/替换数据里的受保护字样。
     """
     text = str(code or "")
-    if not text.strip() or len(text) > MAX_CODE:
+    max_code = C.limit("max_code")
+    if not text.strip():
         return {"status": "unknown", "targets": [], "unresolved": True,
-                "reason": "脚本为空或超长", "parsed": False, "risk_literals": []}
+                "reason": "脚本为空", "parsed": False, "risk_literals": []}
+    if len(text) > max_code:
+        return {"status": "unknown", "targets": [], "unresolved": True,
+                "reason": "脚本超长（实际 %d 字符，上限 %d 字符）" % (len(text), max_code),
+                "parsed": False, "risk_literals": []}
     try:
         tree = ast.parse(text, mode="exec")
     except (SyntaxError, ValueError, RecursionError) as exc:

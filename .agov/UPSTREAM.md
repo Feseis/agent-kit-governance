@@ -14,7 +14,7 @@
 - 来源版本（产物 CHANGELOG 顶部日期）：2026-12-26
 - 本次更新：2026-12-26 同版本重装（读 `.agov/CHANGELOG.md` 顶部条目确认是否有需对齐项）
 - 规则自检基线：107/107
-- 产物指纹：assets/SNAPSHOT.txt sha256=e64f8280bee9
+- 产物指纹：assets/SNAPSHOT.txt sha256=68a94b05d88b
 - 说明：本页记录最近使用的来源包。组件来源、实际摘要与结果见 `.agov/INSTALLATION.json`，用产物中的 `scripts/verify.py --target . --inventory` 复核。宿主接线定义变更后由人工重新核对信任。
 
 ## 给下游 AI：AGENTS.md 工作流对齐

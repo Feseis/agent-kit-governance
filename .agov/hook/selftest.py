@@ -750,6 +750,93 @@ def _():
                                    mode="plan", config=cfg)
     eq(code, C.ALLOW, "Agent 默认允许，readonly_tools 不改变委托类默认放行")
 
+    # T-047/T-049/T-050：LIMITS 单一真源、config limits 覆盖、非法回退与超限报错
+    expected = {
+        "cmd_audit_max": 200, "reason_audit_max": 300, "reason_hint_max": 500,
+        "feedback_cmd_max": 4000, "brief_max": 400, "pending_max_open": 100,
+        "pending_max_text": 2000, "pending_max_target": 300,
+        "mode_max_slots": 100, "audit_max_bytes": 2 * 1024 * 1024,
+        "max_code": 12000, "sql_max": 4000, "sql_limit_max": 1000,
+        "sql_default_limit": 100, "approval_result_max": 40,
+    }
+    eq(dict(C.LIMITS), expected, "LIMITS 默认表")
+    for name, value in expected.items():
+        eq(C.limit(name), value, "默认 " + name)
+    eq(C.limit("cmd_audit_max", {}), 200, "缺 limits 用默认")
+    cfg_path = TMP / C.CONFIG_NAME
+    old_cfg = cfg_path.read_text(encoding="utf-8") if cfg_path.is_file() else None
+    try:
+        overrides = {
+            "cmd_audit_max": 5, "reason_audit_max": 7, "reason_hint_max": 9,
+            "feedback_cmd_max": 16, "brief_max": 30, "pending_max_open": 2,
+            "pending_max_text": 12, "pending_max_target": 6, "mode_max_slots": 3,
+            "audit_max_bytes": 1024, "max_code": 20, "sql_max": 10,
+            "sql_limit_max": 2, "sql_default_limit": 1, "approval_result_max": 4,
+        }
+        cfg_path.write_text(json.dumps({"limits": overrides}), encoding="utf-8")
+        for name, value in overrides.items():
+            eq(C.limit(name), value, "覆盖生效 " + name)
+        eq(len(C.redact_cmd("abcdefghij")), 5, "redact_cmd 使用覆盖上限")
+        try:
+            pending.add_item("todo", "x" * 13)
+            raise AssertionError("覆盖后超长 text 应拒绝")
+        except ValueError as exc:
+            if "实际 13" not in str(exc) or "上限 12" not in str(exc):
+                raise AssertionError("pending 超限报错应带实际值与上限：%s" % exc)
+        try:
+            pending.add_item("todo", "ok", target="x" * 7)
+            raise AssertionError("覆盖后超长 target 应拒绝")
+        except ValueError as exc:
+            if "实际 7" not in str(exc) or "上限 6" not in str(exc):
+                raise AssertionError("pending target 报错应带实际值与上限：%s" % exc)
+        try:
+            sqlite_ro.run_query(str(TMP / "no-such.db"), "SELECT 1", limit=3)
+            raise AssertionError("覆盖后超上限 limit 应拒绝")
+        except sqlite_ro.ReadOnlyError as exc:
+            if "实际 3" not in str(exc) or "1..2" not in str(exc):
+                raise AssertionError("sqlite limit 报错应带实际值与上限：%s" % exc)
+        too_long_sql = "SELECT " + "1" * 10
+        try:
+            sqlite_ro.run_query(str(TMP / "no-such.db"), too_long_sql)
+            raise AssertionError("覆盖后超长 SQL 应拒绝")
+        except sqlite_ro.ReadOnlyError as exc:
+            if ("实际 %d" % len(too_long_sql)) not in str(exc) or "上限 10" not in str(exc):
+                raise AssertionError("sqlite SQL 报错应带实际值与上限：%s" % exc)
+        import py_analysis
+        long_code = "x = 1\n" * 20
+        eq(py_analysis.readonly_expr(long_code), False, "超长只读表达式拒绝")
+        an = py_analysis.analyze_script(long_code)
+        reason = an.get("reason", "")
+        if ("实际 %d" % len(long_code)) not in reason or "上限 20" not in reason:
+            raise AssertionError("py_analysis 超限报错应带实际值与上限：%r" % an)
+        fake_brief = TMP / "limits-brief-root"
+        exp = fake_brief / ".agov" / "docs" / "export"
+        exp.mkdir(parents=True, exist_ok=True)
+        (exp / "00-索引.md").write_text(
+            "## 待办\n- [T-001](T-001.md) " + "长" * 100 + "\n", encoding="utf-8")
+        eq(len(mode._brief_summary(fake_brief)), 30, "brief 按覆盖上限截断")
+        row = doctor.host_runtime.observation(
+            {"tool_name": "Bash", "session_id": "s", "approval": "abcdef"},
+            "PermissionRequest")
+        eq(row["runtime"].get("approval_result"), "abcd", "approval_result 按覆盖上限截断")
+
+        cfg_path.write_text(json.dumps({"limits": {
+            "cmd_audit_max": 0, "reason_audit_max": -1, "reason_hint_max": "500",
+            "feedback_cmd_max": None, "brief_max": True, "pending_max_open": 1.5,
+            "pending_max_text": [], "pending_max_target": {}, "mode_max_slots": -9,
+            "audit_max_bytes": "2MB", "max_code": 0, "sql_max": -10,
+            "sql_limit_max": False, "sql_default_limit": 0.0, "approval_result_max": 12.5,
+        }}), encoding="utf-8")
+        for name, value in expected.items():
+            eq(C.limit(name), value, "非法覆盖回退默认 " + name)
+        eq(len(C.redact_cmd("abcdefghij" * 20)), 200, "非法覆盖回退默认截断")
+    finally:
+        if old_cfg is None:
+            if cfg_path.exists():
+                cfg_path.unlink()
+        else:
+            cfg_path.write_text(old_cfg, encoding="utf-8")
+
 
 @case("44 跨会话授权互不覆盖")
 def _():
@@ -1880,6 +1967,8 @@ def _():
             raise AssertionError("%s 附加上下文缺少复述对齐提醒：%s" % (m, ctx))
         if "〔首步〕" not in ctx or "同轮不重复" not in ctx:
             raise AssertionError("%s 附加上下文缺少首步限定：%s" % (m, ctx))
+        if "方案未确认先复述" in ctx:
+            raise AssertionError("%s 注入不应每步要求复述（应只在首步限定）：%s" % (m, ctx))
 
 
 @case("66 PowerShell -Command 内层只读语义与会话首轮 brief 注入")
@@ -2285,11 +2374,13 @@ def _():
         raise AssertionError("非法 kind 应被拒绝")
     except ValueError:
         pass
+    too_long = "x" * (pending.MAX_TEXT + 1)
     try:
-        pending.add_item("todo", "x" * (pending.MAX_TEXT + 1))
+        pending.add_item("todo", too_long)
         raise AssertionError("超长 text 应被拒绝")
-    except ValueError:
-        pass
+    except ValueError as exc:
+        if str(len(too_long)) not in str(exc) or str(pending.MAX_TEXT) not in str(exc):
+            raise AssertionError("挂起项超限报错应带实际值与上限：%s" % exc)
 
     pending.add_item("todo", "后续补齐排序规则", target="tile-art")
     empty_ref = pending.add_item("todo", "空引用应拒绝")
@@ -2550,6 +2641,20 @@ def _():
     res2 = sqlite_ro.run_query(str(db), "SELECT id FROM t ORDER BY id", limit=2)
     eq(res2["row_count"], 2, "limit 行数")
     eq(res2["truncated"], True, "截断标记")
+    try:
+        sqlite_ro.run_query(str(db), "SELECT 1", limit=C.limit("sql_limit_max") + 1)
+        raise AssertionError("超上限 limit 应拒绝")
+    except sqlite_ro.ReadOnlyError as exc:
+        if ("实际 %d" % (C.limit("sql_limit_max") + 1)) not in str(exc):
+            raise AssertionError("sqlite 超限报错缺实际值：%s" % exc)
+    too_long_sql = "SELECT " + "1" * C.limit("sql_max")
+    try:
+        sqlite_ro.run_query(str(db), too_long_sql)
+        raise AssertionError("超长 SQL 应拒绝")
+    except sqlite_ro.ReadOnlyError as exc:
+        if (("实际 %d" % len(too_long_sql)) not in str(exc)
+                or ("上限 %d" % C.limit("sql_max")) not in str(exc)):
+            raise AssertionError("sqlite SQL 超限报错应带实际值与上限：%s" % exc)
     bad = (
         "INSERT INTO t VALUES (9, 'z')",
         "DELETE FROM t",
@@ -3208,6 +3313,13 @@ def _():
     eq("未确认" in doctor.prompt_evidence([{"ts": 5}], 10, 10), True)
     for name in ("plan", "build"):
         eq(len(mode.render_context(name)) <= 420, True)
+    fake = TMP / "brief-max-default"
+    exp = fake / ".agov" / "docs" / "export"
+    exp.mkdir(parents=True, exist_ok=True)
+    (exp / "00-索引.md").write_text(
+        "## 待办\n- [T-001](T-001.md) " + "长" * 600 + "\n", encoding="utf-8")
+    eq(len(mode._brief_summary(fake)), C.limit("brief_max"), "brief 默认上限截断")
+    eq(C.limit("brief_max"), 400, "brief 默认 400")
 
 
 @case("104 进程探测失败保留待确认，探活恢复可正常关闭")
@@ -3371,11 +3483,12 @@ def _():
     event = {"session_id": "host-session", "turn_id": "turn", "tool_use_id": "call",
              "hook_event_name": "PreToolUse", "tool_name": "Bash"}
     eq(C.codex_scope(event, "PreToolUse"), ("codex:host-session", "turn"))
-    # 四宿主多代理血缘矩阵：pi 已实测；其余标待探针，不推断（D-065/T-053）
+    # 四宿主多代理血缘矩阵：pi/workbuddy 已实测；其余标待探针，不推断（D-065/T-053/T-056）
     matrix = {h: st for h, st, _ in doctor.multiagent_matrix()}
     eq(set(matrix), {"pi", "codex", "workbuddy", "trae"}, "矩阵覆盖四宿主")
     eq(matrix.get("pi"), "已实测", "pi 已实测")
-    for host in ("codex", "workbuddy", "trae"):
+    eq(matrix.get("workbuddy"), "已实测", "workbuddy 已实测")
+    for host in ("codex", "trae"):
         eq(matrix.get(host), "待探针", "%s 待探针" % host)
     eq(C.codex_scope({**event, "turn_id": ""}, "PreToolUse"), ("", ""))
     with patch.dict(os.environ, {"AGENT_GOVERNANCE_HOST": "1", "AGENT_GOVERNANCE_ADAPTER": "codex"}):
@@ -3692,6 +3805,35 @@ def _():
             rc_status = FB.cmd_status(argparse.Namespace())
         if rc_status != 0 or "消息上下文" not in status_out.getvalue():
             raise AssertionError("feedback status 输出异常：%r" % status_out.getvalue())
+
+        # doctor 主输出「限制」行与 --diagnostic 的 limits 字段（含配置覆盖标注）
+        cfg_path = TMP / C.CONFIG_NAME
+        old_cfg = cfg_path.read_text(encoding="utf-8") if cfg_path.is_file() else None
+        try:
+            cfg_path.write_text(json.dumps({"limits": {
+                "cmd_audit_max": 7, "pending_max_text": 0}}), encoding="utf-8")
+            env_lim = dict(os.environ, AGENT_GOVERNANCE_STATE=str(TMP), PYTHONUTF8="1")
+            proc_lim = subprocess.run(
+                [sys.executable, str(HERE / "doctor.py")],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", env=env_lim)
+            out_lim = proc_lim.stdout or ""
+            if "限制" not in out_lim or "cmd_audit_max=7（配置覆盖）" not in out_lim:
+                raise AssertionError("doctor 主输出缺限制行/覆盖标注：%s" % out_lim)
+            if "pending_max_text=2000（配置覆盖）" in out_lim:
+                raise AssertionError("非法 limits 不应标为配置覆盖：%s" % out_lim)
+            proc_diag = subprocess.run(
+                [sys.executable, str(HERE / "doctor.py"), "--diagnostic"],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", env=env_lim)
+            diag_lim = json.loads(proc_diag.stdout or "{}").get("limits") or {}
+            eq(diag_lim.get("cmd_audit_max"), 7, "diagnostic limits 覆盖值")
+            eq(diag_lim.get("pending_max_text"), 2000, "diagnostic limits 非法回退")
+            eq(len(diag_lim), len(C.LIMITS), "diagnostic limits 覆盖全部键")
+        finally:
+            if old_cfg is None:
+                if cfg_path.exists():
+                    cfg_path.unlink()
+            else:
+                cfg_path.write_text(old_cfg, encoding="utf-8")
 
 
 def main() -> int:

@@ -21,13 +21,31 @@ ERROR = 2          # 不能是 1：Claude Code 里 1 是非阻塞错误，工具
 MODE_NAME = "mode.json"      # 旧单槽状态，只用于兼容清理，不再读取
 MODES_DIR = "modes"          # 每会话一槽：manual.json + s-<hash>.json
 MANUAL_SESSION = "*"
-MODE_MAX_SLOTS = 100         # 会话槽上限（不含 manual）
 MODE_RETENTION_DAYS = 30     # 休眠会话槽保留天数
 CONFIG_NAME = "config.json"
 AUDIT_NAME = "audit.jsonl"
 PROCS_NAME = "procs.json"
 STATE_ENV = "AGENT_GOVERNANCE_STATE"
-AUDIT_MAX_BYTES = 2 * 1024 * 1024
+
+# 限制单一真源（T-047）：各模块上限统一引用这里；均允许 config.json 的
+# limits.<key> 以正数覆盖，非数字/非正数回退默认。
+LIMITS = {
+    "cmd_audit_max": 200,
+    "reason_audit_max": 300,
+    "reason_hint_max": 500,
+    "feedback_cmd_max": 4000,
+    "brief_max": 400,
+    "pending_max_open": 100,
+    "pending_max_text": 2000,
+    "pending_max_target": 300,
+    "mode_max_slots": 100,
+    "audit_max_bytes": 2 * 1024 * 1024,
+    "max_code": 12000,
+    "sql_max": 4000,
+    "sql_limit_max": 1000,
+    "sql_default_limit": 100,
+    "approval_result_max": 40,
+}
 
 DEFAULT_CONFIG = {
     "mode_ttl_min": 0,        # 0 = 不做时间过期；>0 才启用绝对上限（可选兜底）
@@ -46,6 +64,8 @@ DEFAULT_CONFIG = {
     # 兼容保留：委托类（Agent/DeferExecuteTool/SendMessage）现默认放行并继承会话模式，
     # 该配置不再参与判定（旧配置字段保留避免升级报错）
     "delegate_readonly_adapters": [],
+    # 限制覆盖（limits 键对应 _common.LIMITS 的 key；非法值回退默认）
+    "limits": {},
 }
 
 # ---------------------------------------------------------------- 路径与状态
@@ -195,6 +215,38 @@ def load_config() -> dict:
     return cfg
 
 
+def _coerce_limit(value):
+    """正数覆盖值归一为 int；非数字/非正数/布尔/非整数返回 None（回退默认）。"""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if isinstance(value, float):
+        if value != value or value in (float("inf"), float("-inf")) or not value.is_integer():
+            return None
+        value = int(value)
+    return value if value > 0 else None
+
+
+def limit(name: str, cfg: dict = None) -> int:
+    """返回生效限制：LIMITS 默认值 + config.json 的 limits.<name> 合法覆盖。"""
+    if name not in LIMITS:
+        raise KeyError("未知限制：%s" % name)
+    if cfg is None:
+        try:
+            cfg = load_config()
+        except Exception:
+            cfg = {}
+    overrides = cfg.get("limits") if isinstance(cfg, dict) else None
+    if isinstance(overrides, dict):
+        value = _coerce_limit(overrides.get(name))
+        if value is not None:
+            return value
+    return LIMITS[name]
+
+
+MODE_MAX_SLOTS = limit("mode_max_slots")
+AUDIT_MAX_BYTES = limit("audit_max_bytes")
+
+
 # ---------------------------------------------------------------- 模式状态（按会话分槽）
 
 def _mode_slot_name(session_id: str) -> str:
@@ -341,8 +393,8 @@ def prune_modes(keep: Path = None) -> None:
             continue
         st = load_json(f, {}) or {}
         slots.append((float(st.get("ts") or mtime), f))
-    limit = MODE_MAX_SLOTS - (1 if keep_name else 0)
-    excess = len(slots) - limit
+    slot_limit = limit("mode_max_slots") - (1 if keep_name else 0)
+    excess = len(slots) - slot_limit
     if excess > 0:
         slots.sort(key=lambda x: x[0])
         for _, f in slots[:excess]:
@@ -795,8 +847,10 @@ _REDACT_RULES = [
                 % _SECRET_KEYS), r"\1***"),
 ]
 
-CMD_AUDIT_MAX = 200
-REASON_AUDIT_MAX = 300
+CMD_AUDIT_MAX = limit("cmd_audit_max")
+REASON_AUDIT_MAX = limit("reason_audit_max")
+REASON_HINT_MAX = limit("reason_hint_max")
+FEEDBACK_CMD_MAX = limit("feedback_cmd_max")
 _RULES_REV = None
 
 
@@ -808,9 +862,11 @@ def redact_text(text: str) -> str:
     return text
 
 
-def redact_cmd(cmd: str, limit: int = CMD_AUDIT_MAX) -> str:
+def redact_cmd(cmd: str, max_len: int = None) -> str:
     """审计用命令摘要：先脱敏 token/密码/Auth 等敏感值，再按上限截断。"""
-    return redact_text(cmd)[:limit]
+    if max_len is None:
+        max_len = limit("cmd_audit_max")
+    return redact_text(cmd)[:max_len]
 
 
 def rules_rev() -> str:
@@ -864,7 +920,7 @@ def audit(record: dict) -> str:
         path = state_dir() / AUDIT_NAME
         line = json.dumps({"ts": time.strftime("%Y-%m-%dT%H:%M:%S"), **record}, ensure_ascii=False)
         with file_lock(path.with_suffix(".lock")):
-            if path.exists() and path.stat().st_size > AUDIT_MAX_BYTES:
+            if path.exists() and path.stat().st_size > limit("audit_max_bytes"):
                 path.replace(path.with_name("audit.1.jsonl"))
             with path.open("a", encoding="utf-8", newline="\n") as stream:
                 stream.write(line + "\n")
@@ -875,7 +931,6 @@ def audit(record: dict) -> str:
 
 FEEDBACK_DIR = "feedback"
 FEEDBACK_HEALTH_NAME = ".health.json"
-FEEDBACK_CMD_MAX = 4000
 
 
 def feedback_dir():
@@ -992,7 +1047,7 @@ def emit(code: int, rule: str = "", reason: str = "", hint: str = "",
         "mode": mode,
         "decision": decision,
         "rule": rule,
-        "reason": redact_text(reason)[:REASON_AUDIT_MAX],
+        "reason": redact_text(reason)[:limit("reason_audit_max")],
         "host": os.environ.get("AGENT_GOVERNANCE_HOST") == "1",   # 区分宿主调用与手工调用
         "session": sha12(sid) if sid else "",              # 会话指纹，便于按会话复盘
         "rules": rules_rev(),                              # 规则层指纹，区分升级前后记录
@@ -1027,14 +1082,14 @@ def emit(code: int, rule: str = "", reason: str = "", hint: str = "",
         mode=mode,
         decision=decision,
         rule=rule or None,
-        reason=(redact_text(reason)[:500] if reason else None),
-        hint=(redact_text(hint)[:500] if hint else None),
+        reason=(redact_text(reason)[:limit("reason_hint_max")] if reason else None),
+        hint=(redact_text(hint)[:limit("reason_hint_max")] if hint else None),
         auth_source=(auth or {}).get("source") if isinstance(auth, dict) else None,
         turn_bound=(auth or {}).get("turn_bound") if isinstance(auth, dict) else None,
         call=record["runtime"].get("call"),
         session=record["session"] or None,
         cmd_digest=(redact_cmd(cmd, 120) if (cmd and capture_cmd) else None),
-        cmd_full=(redact_cmd(cmd, FEEDBACK_CMD_MAX) if (cmd and capture_cmd) else None),
+        cmd_full=(redact_cmd(cmd, limit("feedback_cmd_max")) if (cmd and capture_cmd) else None),
         cmd_len=(len(cmd) if cmd else None),
         rules=record["rules"],
     )

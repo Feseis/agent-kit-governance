@@ -29,9 +29,9 @@ PENDING_NAME = "pending.jsonl"
 KINDS = ("proposed", "deferred", "placeholder", "limit", "defect", "blocked-check")
 KIND_ALIASES = {"todo": "proposed"}      # 旧调用兼容：todo 统一归为 plan 暂存 proposed
 PENDING_LOCK_TIMEOUT = 5.0
-MAX_OPEN = 100
-MAX_TEXT = 2000
-MAX_TARGET = 300
+MAX_OPEN = C.limit("pending_max_open")
+MAX_TEXT = C.limit("pending_max_text")
+MAX_TARGET = C.limit("pending_max_target")
 ID_RE = re.compile(r"^P-\d{3,}$")
 
 
@@ -40,7 +40,7 @@ def _clean(value, max_len: int, label: str, required: bool = True) -> str:
     if required and not text:
         raise ValueError("%s 不能为空" % label)
     if len(text) > max_len:
-        raise ValueError("%s 过长（上限 %d 字）" % (label, max_len))
+        raise ValueError("%s 过长（实际 %d 字，上限 %d 字）" % (label, len(text), max_len))
     return text
 
 
@@ -214,12 +214,16 @@ def add_item(kind: str, text: str, target: str = "") -> dict:
     kind = KIND_ALIASES.get(str(kind or "").strip(), str(kind or "").strip())
     if kind not in KINDS:
         raise ValueError("kind 必须是 %s 之一（旧 todo 兼容映射为 proposed）" % "/".join(KINDS))
-    text = _clean(text, MAX_TEXT, "text")
-    target = _clean(target, MAX_TARGET, "target", required=False)
+    max_text = C.limit("pending_max_text")
+    max_target = C.limit("pending_max_target")
+    max_open = C.limit("pending_max_open")
+    text = _clean(text, max_text, "text")
+    target = _clean(target, max_target, "target", required=False)
     _path, events = _load_events()
     items, _ = _fold(events)
-    if sum(i["status"] == "open" for i in items.values()) >= MAX_OPEN:
-        raise ValueError("挂起项已达上限 %d，请先在 build 轮 drain" % MAX_OPEN)
+    open_count = sum(i["status"] == "open" for i in items.values())
+    if open_count >= max_open:
+        raise ValueError("挂起项已达上限 %d（当前 %d），请先在 build 轮 drain" % (max_open, open_count))
     rec = {
         "ev": "add",
         "id": _next_id(events),
@@ -244,7 +248,7 @@ def _close(pid: str, ev: str, ref: str = "", reason: str = "") -> dict:
     if ev == "resolve":
         rec["ref"] = _clean(ref, 80, "ref（无引用请改用 drop --reason）")
     else:
-        rec["reason"] = _clean(reason, MAX_TEXT, "reason")
+        rec["reason"] = _clean(reason, C.limit("pending_max_text"), "reason")
     _append(rec)
     item = dict(item)
     item["status"] = "resolved" if ev == "resolve" else "dropped"
