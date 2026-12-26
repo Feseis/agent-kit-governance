@@ -96,9 +96,9 @@
     "total": 130,
     "active": 128,
     "effective": 67,
-    "pending": 16,
-    "todos": 16,
-    "completed": 35,
+    "pending": 8,
+    "todos": 8,
+    "completed": 43,
     "held": 10,
     "held_all": 10,
     "historical": 2,
@@ -111,8 +111,8 @@
     },
     "by_status": {
       "生效": 67,
-      "待办": 16,
-      "已完成": 35,
+      "待办": 8,
+      "已完成": 43,
       "搁置": 10,
       "已废弃": 2
     },
@@ -128,9 +128,9 @@
         "生效": 1
       },
       "todo": {
-        "已完成": 35,
+        "已完成": 43,
         "已废弃": 1,
-        "待办": 16,
+        "待办": 8,
         "搁置": 10
       }
     }
@@ -10258,7 +10258,7 @@
       "id": "T-031",
       "kind": "todo",
       "title": "重开 P-048：build 轮注入授权范围（do 仅覆盖刚确认动作/目标/停止条件）并要求首步回显；mode.py 无实现，原 resolve 到 T-029 不实",
-      "status": "待办",
+      "status": "已完成",
       "seq": 31,
       "created": "2026-12-25",
       "updated": "2026-12-27",
@@ -10283,7 +10283,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-27 已按决策 1B 备补丁：tools/hook-batch-2026-12-26.patch（mode.py build 注入一句范围提醒，不强制首步回显；单测 107/107）；待人工终端 release.py 应用。"
+          "body": "2026-12-27 已按决策 1B 备补丁：tools/hook-batch-2026-12-26.patch（mode.py build 注入一句范围提醒，不强制首步回显；单测 107/107）；待人工终端 release.py 应用。\n2026-12-27 release 60f7697 已应用 tools/hook-batch-2026-12-26.patch 并发布（tag v2026-12-27），本项完成。"
         }
       ],
       "outgoing": [],
@@ -10359,6 +10359,16 @@
           "rev": 3,
           "ts": "2026-12-27T00:22:18",
           "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T00:38:31",
+          "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-27T00:38:31",
+          "op": "status"
         }
       ]
     },
@@ -10366,7 +10376,7 @@
       "id": "T-032",
       "kind": "todo",
       "title": "重开 P-049：挂起项/待办增加会话/批次归属，关闭他人项需阻止或确认；pending.py 无 session/owner 字段与关闭保护，原 resolve 到 T-029 不实",
-      "status": "待办",
+      "status": "已完成",
       "seq": 32,
       "created": "2026-12-25",
       "updated": "2026-12-27",
@@ -10391,7 +10401,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-27 已按决策 2A 备补丁：tools/hook-batch-2026-12-26.patch（pending add 记 session_id/owner/batch，旧记录兼容，同会话可关，跨会话默认拒绝并需 --takeover；README/references/03 同步；107/107）；待人工终端 release.py 应用。"
+          "body": "2026-12-27 已按决策 2A 备补丁：tools/hook-batch-2026-12-26.patch（pending add 记 session_id/owner/batch，旧记录兼容，同会话可关，跨会话默认拒绝并需 --takeover；README/references/03 同步；107/107）；待人工终端 release.py 应用。\n2026-12-27 release 60f7697 已应用 tools/hook-batch-2026-12-26.patch 并发布（tag v2026-12-27），本项完成。"
         }
       ],
       "outgoing": [],
@@ -10467,6 +10477,16 @@
           "rev": 3,
           "ts": "2026-12-27T00:22:18",
           "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T00:38:32",
+          "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-27T00:38:33",
+          "op": "status"
         }
       ]
     },
@@ -11258,7 +11278,7 @@
       "status": "待办",
       "seq": 41,
       "created": "2026-12-26",
-      "updated": "2026-12-26",
+      "updated": "2026-12-27",
       "supersedes": null,
       "deleted_at": null,
       "anchor": ".github/workflows/release.yml;tools/build_zipapp.py;tools/release.py",
@@ -11275,6 +11295,12 @@
           "kind": "验收",
           "heading": "验收",
           "body": "Actions 绿；下载 agov.pyz 运行后目标仓库 verify 30/30；AGENTS.md 与 .agov/knowledge 保留；.agov/UPSTREAM.md 有本次更新行；记录实测结果回填 D-062/D-063。"
+        },
+        {
+          "seq": 3,
+          "kind": "进展",
+          "heading": "进展",
+          "body": "2026-12-27 release 已推送 tag v2026-12-27；待 GitHub Actions 产出 agov.pyz 与下载验证（外部条件）。"
         }
       ],
       "outgoing": [],
@@ -11335,6 +11361,11 @@
           "rev": 1,
           "ts": "2026-12-26T19:58:12",
           "op": "create"
+        },
+        {
+          "rev": 2,
+          "ts": "2026-12-27T00:38:46",
+          "op": "update"
         }
       ]
     },
@@ -11342,7 +11373,7 @@
       "id": "T-042",
       "kind": "todo",
       "title": "W3-a 反馈与审计：audit 轮转与保留窗口对齐（fall 2833 条 expired）；按天/规则指纹滚动摘要；Trae call 关联 session_id+tool_use_id 并记 agent_id/agent_type/hook_event；prompt 事件记 triggers 是否注入与长度；feedback denies --group 真正实现。",
-      "status": "待办",
+      "status": "已完成",
       "seq": 42,
       "created": "2026-12-26",
       "updated": "2026-12-27",
@@ -11367,7 +11398,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-27 已备补丁 tools/hook-batch-2026-12-26.patch（审计轮转/保留窗口对齐、滚动摘要、Trae 字段、prompt triggers 记录、denies --group 实装、hook 耗时与只读候选全窗口；副本 107/107）；待人工终端 release.py 应用后再实测。"
+          "body": "2026-12-27 已备补丁 tools/hook-batch-2026-12-26.patch（审计轮转/保留窗口对齐、滚动摘要、Trae 字段、prompt triggers 记录、denies --group 实装、hook 耗时与只读候选全窗口；副本 107/107）；待人工终端 release.py 应用后再实测。\n2026-12-27 release 60f7697 已应用 tools/hook-batch-2026-12-26.patch 并发布（tag v2026-12-27），本项完成。"
         }
       ],
       "outgoing": [],
@@ -11399,6 +11430,16 @@
           "rev": 2,
           "ts": "2026-12-27T00:22:20",
           "op": "update"
+        },
+        {
+          "rev": 3,
+          "ts": "2026-12-27T00:38:33",
+          "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T00:38:34",
+          "op": "status"
         }
       ]
     },
@@ -11406,7 +11447,7 @@
       "id": "T-043",
       "kind": "todo",
       "title": "W3-b 诊断：只读误拒候选检测覆盖全窗口并补动词/控制流/heredoc；记录 hook 开始/完成/耗时以暴露 30s 超时；doctor 输出宿主事件覆盖矩阵（Trae 模板缺 SubagentStart/PostToolUse）；check_all 加 --strict 或 triggers scope 零匹配失败；report 合并 audit+feedback 底稿。",
-      "status": "待办",
+      "status": "已完成",
       "seq": 43,
       "created": "2026-12-26",
       "updated": "2026-12-27",
@@ -11431,7 +11472,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 清理收窄：宿主事件覆盖矩阵已由 T-053 落入 doctor（host_coverage）；剩余只读误拒候选覆盖全窗口并补动词/控制流/heredoc、记录 hook 开始/完成/耗时（暴露 30s 超时）、check_all --strict 或 triggers scope 零匹配失败、report 合并 audit+feedback 底稿。\n2026-12-27 剩余项已备补丁 tools/hook-batch-2026-12-26.patch（全窗口只读误拒候选、hook 耗时、doctor 覆盖/信任、report 合并）；check_all --strict 已直写入主仓并通过 ci；待人工终端 release.py 应用。"
+          "body": "2026-12-26 清理收窄：宿主事件覆盖矩阵已由 T-053 落入 doctor（host_coverage）；剩余只读误拒候选覆盖全窗口并补动词/控制流/heredoc、记录 hook 开始/完成/耗时（暴露 30s 超时）、check_all --strict 或 triggers scope 零匹配失败、report 合并 audit+feedback 底稿。\n2026-12-27 剩余项已备补丁 tools/hook-batch-2026-12-26.patch（全窗口只读误拒候选、hook 耗时、doctor 覆盖/信任、report 合并）；check_all --strict 已直写入主仓并通过 ci；待人工终端 release.py 应用。\n2026-12-27 release 60f7697 已应用 tools/hook-batch-2026-12-26.patch 并发布（tag v2026-12-27），本项完成。"
         }
       ],
       "outgoing": [],
@@ -11480,6 +11521,16 @@
           "rev": 3,
           "ts": "2026-12-27T00:22:21",
           "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T00:38:35",
+          "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-27T00:38:36",
+          "op": "status"
         }
       ]
     },
@@ -11599,7 +11650,7 @@
       "id": "T-045",
       "kind": "todo",
       "title": "W0 机制缺口：项目未受信任/hook 未加载无任何告警——doctor 输出信任与扩展加载状态；纠正“state 目录看 .agov/state”的错误前提（真实 state_dir 优先 .git/agent-governance）；并在 README 记录该误判来源。",
-      "status": "待办",
+      "status": "已完成",
       "seq": 45,
       "created": "2026-12-26",
       "updated": "2026-12-27",
@@ -11624,7 +11675,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 清理收窄：README 已写真实 state_dir（.git/agent-governance 优先，回落 .agov/state，README:210）；剩余 doctor 明确输出宿主信任与扩展加载状态，并在 README 记录把状态目录误判为 .agov/state 的来源。\n2026-12-27 已备补丁 tools/hook-batch-2026-12-26.patch：doctor 输出项目信任/扩展加载状态与覆盖矩阵，README 记录 state 目录误判来源；待人工终端 release.py 应用。"
+          "body": "2026-12-26 清理收窄：README 已写真实 state_dir（.git/agent-governance 优先，回落 .agov/state，README:210）；剩余 doctor 明确输出宿主信任与扩展加载状态，并在 README 记录把状态目录误判为 .agov/state 的来源。\n2026-12-27 已备补丁 tools/hook-batch-2026-12-26.patch：doctor 输出项目信任/扩展加载状态与覆盖矩阵，README 记录 state 目录误判来源；待人工终端 release.py 应用。\n2026-12-27 release 60f7697 已应用 tools/hook-batch-2026-12-26.patch 并发布（tag v2026-12-27），本项完成。"
         }
       ],
       "outgoing": [],
@@ -11661,6 +11712,16 @@
           "rev": 3,
           "ts": "2026-12-27T00:22:26",
           "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T00:38:36",
+          "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-27T00:38:37",
+          "op": "status"
         }
       ]
     },
@@ -11829,7 +11890,7 @@
       "id": "T-048",
       "kind": "todo",
       "title": "L-2 删纯人为窄限：pending.py MAX_TEXT=240→放宽(建议2000)且 add 支持 --text-file；MAX_TARGET=120 放宽；ai_doc export 索引 body[:179]、pending target[:23]、retrieval variants[:16] 改可配置或去限；selftest 2189 长度用例同步。",
-      "status": "待办",
+      "status": "已完成",
       "seq": 48,
       "created": "2026-12-26",
       "updated": "2026-12-27",
@@ -11854,7 +11915,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 清理收窄：MAX_TEXT 2000/MAX_TARGET 300（LIMITS 可配）与 --text-file 已生效；仅剩 pending.py:297 的 target[:23] 显示截断，需改可配或去限并同步 selftest 长度用例。\n2026-12-27 已备补丁 tools/hook-batch-2026-12-26.patch：pending 摘要 target 改用 limits.pending_max_target（不再固定 23 字），selftest 扩断言保持 107；待人工终端 release.py 应用。"
+          "body": "2026-12-26 清理收窄：MAX_TEXT 2000/MAX_TARGET 300（LIMITS 可配）与 --text-file 已生效；仅剩 pending.py:297 的 target[:23] 显示截断，需改可配或去限并同步 selftest 长度用例。\n2026-12-27 已备补丁 tools/hook-batch-2026-12-26.patch：pending 摘要 target 改用 limits.pending_max_target（不再固定 23 字），selftest 扩断言保持 107；待人工终端 release.py 应用。\n2026-12-27 release 60f7697 已应用 tools/hook-batch-2026-12-26.patch 并发布（tag v2026-12-27），本项完成。"
         }
       ],
       "outgoing": [],
@@ -11879,6 +11940,16 @@
           "rev": 3,
           "ts": "2026-12-27T00:22:27",
           "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T00:38:38",
+          "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-27T00:38:38",
+          "op": "status"
         }
       ]
     },
@@ -11886,7 +11957,7 @@
       "id": "T-049",
       "kind": "todo",
       "title": "L-3 截断类统一：CMD_AUDIT_MAX=200/REASON_AUDIT_MAX=300/_common reason·hint[:500]/FEEDBACK_CMD_MAX=4000/approval[:40]/brief[:400] 统一到 LIMITS 并可配，且必须写 *_len 全量字段不留静默截断；brief 400 在 mode.py 与 ai_doc.py 双份→加一致性校验。",
-      "status": "待办",
+      "status": "已完成",
       "seq": 49,
       "created": "2026-12-26",
       "updated": "2026-12-27",
@@ -11911,7 +11982,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 清理收窄：cmd_audit/reason/feedback/approval/brief 等主体已入 LIMITS；剩余 ai_doc.py 新会话摘要仍硬编码 [:400] 与 mode.py limit('brief_max') 双源（需去双源或加一致性校验），以及 reason 等截断字段补 *_len 全量长度字段。\n2026-12-27 直写完成：ai_doc brief 摘要上限与 mode 共用 brief_max（读状态目录 config limits 覆盖，selftest_docs 46/46）；hook 侧 reason/approval 等 *_len 字段补丁已入 tools/hook-batch-2026-12-26.patch，待人工终端 release.py 应用。"
+          "body": "2026-12-26 清理收窄：cmd_audit/reason/feedback/approval/brief 等主体已入 LIMITS；剩余 ai_doc.py 新会话摘要仍硬编码 [:400] 与 mode.py limit('brief_max') 双源（需去双源或加一致性校验），以及 reason 等截断字段补 *_len 全量长度字段。\n2026-12-27 直写完成：ai_doc brief 摘要上限与 mode 共用 brief_max（读状态目录 config limits 覆盖，selftest_docs 46/46）；hook 侧 reason/approval 等 *_len 字段补丁已入 tools/hook-batch-2026-12-26.patch，待人工终端 release.py 应用。\n2026-12-27 release 60f7697 已应用 tools/hook-batch-2026-12-26.patch 并发布（tag v2026-12-27），本项完成。"
         }
       ],
       "outgoing": [],
@@ -11959,6 +12030,16 @@
           "rev": 3,
           "ts": "2026-12-27T00:22:28",
           "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T00:38:39",
+          "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-27T00:38:40",
+          "op": "status"
         }
       ]
     },
@@ -11966,7 +12047,7 @@
       "id": "T-050",
       "kind": "todo",
       "title": "L-4 安全上限保留但可调：py_analysis.MAX_CODE=12000、sqlite_ro MAX_SQL=4000/MAX_LIMIT=1000、_common.MODE_MAX_SLOTS=100、AUDIT_MAX_BYTES=2MB、check_knowledge MAX_RANGE_SPAN=1000 入 LIMITS 可 config 覆盖；README 增限制表与超限行为说明；selftest 补超限边界；超限报错带实际值与上限。",
-      "status": "待办",
+      "status": "已完成",
       "seq": 50,
       "created": "2026-12-26",
       "updated": "2026-12-27",
@@ -11991,7 +12072,7 @@
           "seq": 3,
           "kind": "进展",
           "heading": "进展",
-          "body": "2026-12-26 清理收窄：max_code/sql_max/sql_limit_max/mode_max_slots/audit_max_bytes 已入 LIMITS；剩余 skill/scripts/check_knowledge.py:67 MAX_RANGE_SPAN=1000、py_analysis.py SQL_MAX=4000 等散落上限入 LIMITS（并承接原 T-047 残留），README 补限制表与超限行为，selftest 补超限边界。\n2026-12-27 直写完成：check_knowledge 范围跨度读 limits.knowledge_max_range_span（默认 1000，超限带实际值与上限），限制表文档已补；py_analysis SQL 上限引用 LIMITS 与其余 hook 侧补丁已入 tools/hook-batch-2026-12-26.patch，待人工终端 release.py 应用。"
+          "body": "2026-12-26 清理收窄：max_code/sql_max/sql_limit_max/mode_max_slots/audit_max_bytes 已入 LIMITS；剩余 skill/scripts/check_knowledge.py:67 MAX_RANGE_SPAN=1000、py_analysis.py SQL_MAX=4000 等散落上限入 LIMITS（并承接原 T-047 残留），README 补限制表与超限行为，selftest 补超限边界。\n2026-12-27 直写完成：check_knowledge 范围跨度读 limits.knowledge_max_range_span（默认 1000，超限带实际值与上限），限制表文档已补；py_analysis SQL 上限引用 LIMITS 与其余 hook 侧补丁已入 tools/hook-batch-2026-12-26.patch，待人工终端 release.py 应用。\n2026-12-27 release 60f7697 已应用 tools/hook-batch-2026-12-26.patch 并发布（tag v2026-12-27），本项完成。"
         }
       ],
       "outgoing": [],
@@ -12051,6 +12132,16 @@
           "rev": 3,
           "ts": "2026-12-27T00:22:29",
           "op": "update"
+        },
+        {
+          "rev": 4,
+          "ts": "2026-12-27T00:38:41",
+          "op": "update"
+        },
+        {
+          "rev": 5,
+          "ts": "2026-12-27T00:38:41",
+          "op": "status"
         }
       ]
     },
