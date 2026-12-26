@@ -93,11 +93,11 @@
     }
   },
   "stats": {
-    "total": 124,
-    "active": 122,
-    "effective": 66,
-    "pending": 23,
-    "todos": 23,
+    "total": 126,
+    "active": 124,
+    "effective": 67,
+    "pending": 24,
+    "todos": 24,
     "completed": 24,
     "held": 9,
     "held_all": 9,
@@ -105,13 +105,13 @@
     "archived": 2,
     "by_kind": {
       "decision": 65,
-      "manual": 1,
+      "manual": 2,
       "spec": 1,
-      "todo": 57
+      "todo": 58
     },
     "by_status": {
-      "生效": 66,
-      "待办": 23,
+      "生效": 67,
+      "待办": 24,
       "已完成": 24,
       "搁置": 9,
       "已废弃": 2
@@ -122,7 +122,7 @@
         "生效": 64
       },
       "manual": {
-        "生效": 1
+        "生效": 2
       },
       "spec": {
         "生效": 1
@@ -130,7 +130,7 @@
       "todo": {
         "已完成": 24,
         "已废弃": 1,
-        "待办": 23,
+        "待办": 24,
         "搁置": 9
       }
     }
@@ -4526,7 +4526,19 @@
       ],
       "outgoing": [],
       "incoming": [],
-      "mentions": [],
+      "mentions": [
+        {
+          "id": "T-058",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "决策",
+              "seq": 2,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "mentioned_by": [
         {
           "id": "D-049",
@@ -6054,6 +6066,17 @@
           ]
         },
         {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
           "id": "T-004",
           "origin": "mention",
           "evidence": [
@@ -6145,6 +6168,295 @@
           "rev": 10,
           "ts": "2026-12-25T09:41:22",
           "op": "update"
+        }
+      ]
+    },
+    {
+      "id": "M-002",
+      "kind": "manual",
+      "title": "新会话交接：release 收尾与下一批待办（2026-12-26）",
+      "status": "生效",
+      "seq": 2,
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "supersedes": null,
+      "deleted_at": null,
+      "anchor": "tools/limits.patch;tools/restate-scope.patch;AGENTS.md",
+      "verify": "",
+      "sections": [
+        {
+          "seq": 1,
+          "kind": "步骤",
+          "heading": "步骤",
+          "body": "1. 先核对发布状态：git log --oneline -3（最新应为 chore(release)），并看 tools/ 下是否还有 *.patch；若仍有补丁未应用，请人工终端执行 py -3 tools/release.py。2. 本轮待应用两份补丁（release 按字母序应用）：tools/limits.patch（限制单一真源：_common.LIMITS + config limits 覆盖 + doctor 限制输出 + 超限报错带实际值上限，对应 T-047/T-049/T-050）；tools/restate-scope.patch（复述去重彻底化：去掉 mode.py PLAN_MINIMAL 的“方案未确认先复述”，改 AGENTS.md 与模板/示例/使用说明书/references/SKILL 为“接到新需求先复述理解与边界一次（同轮后续步骤不重复复述）”，对应 P-022→T-058）。两份已在仓库外副本叠加验证 selftest 107/107。3. release 后复核：selftest.py 107/107、selftest_docs.py 46/46、ci.py 全过；新会话中确认注入只在首步要求复述，不再每步要求；确认后把 T-058 置已完成（py -3 .agov/docs/ai_doc.py set T-058 --status 已完成 再 sync）。4. 下一批 A 类待办（本机可做，按值排序）：T-042/T-043 W3 反馈诊断（audit 轮转对齐、滚动摘要、Trae call 字段、prompt triggers 记录、denies --group 真做、hook 耗时、doctor 事件覆盖矩阵、check_all --strict、report 合并）；T-044 残余（摩擦指标、evaluation/feedback 归档、M-001 裁决）；T-045 W0 机制缺口（doctor 输出信任与扩展加载状态、纠正 state 目录误判）；T-035 只读白名单缺口；T-031/T-032 授权范围回显与挂起项归属；T-033/T-037/T-038 清理与补强。5. 卡外部：T-026/T-027/T-028/T-030/T-056（需 Codex/Trae/WorkBuddy 实机探针认领）、T-039（下游 fall 升级后回归）、T-041（GitHub Actions 产物验证）、T-029（逐项核对 12-24 反馈）。6. 约束：.agov/hook、.agov/state、.git 对 agent 只读，规则层改动在仓库外副本修改并验证后产出 tools/*.patch 交人工终端 release.py；改计数同步 AGENTS.md/使用说明书/references；提交前 ai_doc.py sync 与 ci.py 全过；受保护路径不纳入 agent 提交。"
+        }
+      ],
+      "outgoing": [],
+      "incoming": [],
+      "mentions": [
+        {
+          "id": "M-001",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-026",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-027",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-028",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-029",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-030",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-031",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-032",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-033",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-035",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-037",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-038",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-039",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-041",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-042",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-043",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-044",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-045",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-047",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-049",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-050",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-056",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "T-058",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        }
+      ],
+      "mentioned_by": [],
+      "superseded_by": [],
+      "replacement_heads": [],
+      "supersedes_chain": [],
+      "revs": [
+        {
+          "rev": 1,
+          "ts": "2026-12-26T22:30:53",
+          "op": "create"
         }
       ]
     },
@@ -8928,6 +9240,17 @@
           ]
         },
         {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
           "id": "T-027",
           "origin": "mention",
           "evidence": [
@@ -9042,6 +9365,17 @@
             {
               "section": "后果与约束",
               "seq": 3,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
               "line": 1
             }
           ]
@@ -9167,6 +9501,17 @@
               "section": "决策",
               "seq": 2,
               "line": 7
+            }
+          ]
+        },
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
             }
           ]
         },
@@ -9369,6 +9714,17 @@
       ],
       "mentioned_by": [
         {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
           "id": "T-031",
           "origin": "mention",
           "evidence": [
@@ -9554,6 +9910,17 @@
               "line": 1
             }
           ]
+        },
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
         }
       ],
       "superseded_by": [],
@@ -9646,6 +10013,17 @@
           ]
         },
         {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
           "id": "T-029",
           "origin": "mention",
           "evidence": [
@@ -9727,6 +10105,17 @@
           ]
         },
         {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
           "id": "T-029",
           "origin": "mention",
           "evidence": [
@@ -9790,6 +10179,17 @@
           "evidence": [
             {
               "section": "背景",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
               "seq": 1,
               "line": 1
             }
@@ -9979,6 +10379,17 @@
           ]
         },
         {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        },
+        {
           "id": "T-029",
           "origin": "mention",
           "evidence": [
@@ -10131,7 +10542,19 @@
       "outgoing": [],
       "incoming": [],
       "mentions": [],
-      "mentioned_by": [],
+      "mentioned_by": [
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "superseded_by": [],
       "replacement_heads": [],
       "supersedes_chain": [],
@@ -10178,7 +10601,19 @@
       "outgoing": [],
       "incoming": [],
       "mentions": [],
-      "mentioned_by": [],
+      "mentioned_by": [
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "superseded_by": [],
       "replacement_heads": [],
       "supersedes_chain": [],
@@ -10237,6 +10672,17 @@
             {
               "section": "验证",
               "seq": 4,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
               "line": 1
             }
           ]
@@ -10362,6 +10808,17 @@
               "line": 1
             }
           ]
+        },
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
         }
       ],
       "superseded_by": [],
@@ -10404,7 +10861,19 @@
       "outgoing": [],
       "incoming": [],
       "mentions": [],
-      "mentioned_by": [],
+      "mentioned_by": [
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "superseded_by": [],
       "replacement_heads": [],
       "supersedes_chain": [],
@@ -10445,7 +10914,19 @@
       "outgoing": [],
       "incoming": [],
       "mentions": [],
-      "mentioned_by": [],
+      "mentioned_by": [
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "superseded_by": [],
       "replacement_heads": [],
       "supersedes_chain": [],
@@ -10498,7 +10979,19 @@
           ]
         }
       ],
-      "mentioned_by": [],
+      "mentioned_by": [
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "superseded_by": [],
       "replacement_heads": [],
       "supersedes_chain": [],
@@ -10539,7 +11032,19 @@
       "outgoing": [],
       "incoming": [],
       "mentions": [],
-      "mentioned_by": [],
+      "mentioned_by": [
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "superseded_by": [],
       "replacement_heads": [],
       "supersedes_chain": [],
@@ -10638,7 +11143,19 @@
       "outgoing": [],
       "incoming": [],
       "mentions": [],
-      "mentioned_by": [],
+      "mentioned_by": [
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "superseded_by": [],
       "replacement_heads": [],
       "supersedes_chain": [],
@@ -10720,7 +11237,19 @@
       "outgoing": [],
       "incoming": [],
       "mentions": [],
-      "mentioned_by": [],
+      "mentioned_by": [
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "superseded_by": [],
       "replacement_heads": [],
       "supersedes_chain": [],
@@ -10761,7 +11290,19 @@
       "outgoing": [],
       "incoming": [],
       "mentions": [],
-      "mentioned_by": [],
+      "mentioned_by": [
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "superseded_by": [],
       "replacement_heads": [],
       "supersedes_chain": [],
@@ -11090,7 +11631,19 @@
       "outgoing": [],
       "incoming": [],
       "mentions": [],
-      "mentioned_by": [],
+      "mentioned_by": [
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        }
+      ],
       "superseded_by": [],
       "replacement_heads": [],
       "supersedes_chain": [],
@@ -11145,6 +11698,70 @@
           "rev": 2,
           "ts": "2026-12-26T22:13:46",
           "op": "status"
+        }
+      ]
+    },
+    {
+      "id": "T-058",
+      "kind": "todo",
+      "title": "复述去重未完成（上一轮只改判定头）：mode.py PLAN_MINIMAL 的「方案未确认先复述」每步注入；AGENTS.md:106 与模板/example/docs/使用说明书/references/SKILL 的「先复述理解与边界，确认后再动手」常驻上下文；verify.py:424 以「复述+确认」为建议项。修法：全部加「仅新需求首步复述一次（同轮不重复）」范围限定并保留复述/确认关键词；selftest 断言新会话验证。",
+      "status": "待办",
+      "seq": 58,
+      "created": "2026-12-26",
+      "updated": "2026-12-26",
+      "supersedes": null,
+      "deleted_at": null,
+      "anchor": "",
+      "verify": "",
+      "sections": [
+        {
+          "seq": 1,
+          "kind": "目标",
+          "heading": "目标",
+          "body": "复述去重未完成（上一轮只改判定头）：mode.py PLAN_MINIMAL 的「方案未确认先复述」每步注入；AGENTS.md:106 与模板/example/docs/使用说明书/references/SKILL 的「先复述理解与边界，确认后再动手」常驻上下文；verify.py:424 以「复述+确认」为建议项。修法：全部加「仅新需求首步复述一次（同轮不重复）」范围限定并保留复述/确认关键词；selftest 断言新会话验证。\n\n来源：挂起项 P-022（proposed 转正）"
+        },
+        {
+          "seq": 2,
+          "kind": "验收",
+          "heading": "验收",
+          "body": "待明确（由挂起项 P-022 转正，需补充可验收标准）"
+        }
+      ],
+      "outgoing": [],
+      "incoming": [],
+      "mentions": [],
+      "mentioned_by": [
+        {
+          "id": "D-048",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "决策",
+              "seq": 2,
+              "line": 1
+            }
+          ]
+        },
+        {
+          "id": "M-002",
+          "origin": "mention",
+          "evidence": [
+            {
+              "section": "步骤",
+              "seq": 1,
+              "line": 1
+            }
+          ]
+        }
+      ],
+      "superseded_by": [],
+      "replacement_heads": [],
+      "supersedes_chain": [],
+      "revs": [
+        {
+          "rev": 1,
+          "ts": "2026-12-26T22:30:46",
+          "op": "create"
         }
       ]
     }
